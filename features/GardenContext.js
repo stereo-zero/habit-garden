@@ -1,7 +1,7 @@
 // Central State & Game Engine Context for Habit Garden
-// Handles Habits CRUD, Daily Completion with Duplicate-Reward Protection,
-// Celebrations (XP toast, Level-Up, Unlocked Garden Items & Achievements),
-// 3D Garden Grid Placement, Theme, Demo Mode & JSON Export/Import.
+// Handles Habits CRUD, Daily Completion with Duplicate-Reward Protection, Sun Coins,
+// Celebrations (XP + Coins toast, Level-Up, Unlocked Garden Items),
+// 3D Sky Island Plot Placement, Theme, Demo Mode & JSON Export/Import.
 import React, {
   createContext,
   useCallback,
@@ -41,6 +41,7 @@ export function GardenProvider({ children }) {
   const [state, setState] = useState(() => createInitialState());
   const [hydrated, setHydrated] = useState(false);
   const [celebration, setCelebration] = useState(null);
+  const [sparkleSignal, setSparkleSignal] = useState(0);
   const celebrationTimerRef = useRef(null);
 
   const todayStr = formatDateKey();
@@ -52,7 +53,7 @@ export function GardenProvider({ children }) {
     setCelebration({ id: Date.now(), ...payload });
     celebrationTimerRef.current = setTimeout(() => {
       setCelebration(null);
-    }, payload.type === 'level_up' || payload.type === 'unlock' ? 5200 : 2800);
+    }, payload.type === 'level_up' || payload.type === 'unlock' ? 5200 : 2900);
   }, []);
 
   const dismissCelebration = useCallback(() => {
@@ -62,7 +63,6 @@ export function GardenProvider({ children }) {
     setCelebration(null);
   }, []);
 
-  // Hydrate saved state + detect system reduced-motion preference
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -74,9 +74,7 @@ export function GardenProvider({ children }) {
         } else if (AccessibilityInfo?.isReduceMotionEnabled) {
           osReducedMotion = await AccessibilityInfo.isReduceMotionEnabled();
         }
-      } catch (_e) {
-        // ignore
-      }
+      } catch (_e) {}
       if (mounted) {
         setState({
           ...loaded,
@@ -94,13 +92,11 @@ export function GardenProvider({ children }) {
     };
   }, []);
 
-  // Persist whenever state changes after initial hydration
   useEffect(() => {
     if (!hydrated) return;
     saveAppState(state);
   }, [state, hydrated]);
 
-  // Derived metrics
   const levelInfo = useMemo(() => calculateLevelInfo(state.totalXP), [state.totalXP]);
 
   const streakInfo = useMemo(
@@ -168,7 +164,6 @@ export function GardenProvider({ children }) {
 
   const theme = state.user.theme === 'dark' ? DARK_THEME : LIGHT_THEME;
 
-  // Actions
   const addHabit = useCallback(
     ({ name, category, icon, difficulty, schedule }) => {
       const trimmed = (name || '').trim();
@@ -189,17 +184,17 @@ export function GardenProvider({ children }) {
         ...prev,
         habits: [newHabit, ...prev.habits],
       }));
+      setSparkleSignal((n) => n + 1);
       triggerCelebration({
         type: 'toast',
         title: 'Seed Planted!',
-        subtitle: `"${trimmed}" added (${diff.xp} XP per check-in)`,
+        subtitle: `"${trimmed}" added (+${diff.xp} XP per check-in)`,
       });
       return newHabit;
     },
     [todayStr, triggerCelebration]
   );
 
-  // Blueprint rule: Keep completion history when editing a habit
   const updateHabit = useCallback((habitId, updates) => {
     setState((prev) => ({
       ...prev,
@@ -236,11 +231,6 @@ export function GardenProvider({ children }) {
     }));
   }, []);
 
-  /**
-   * Toggle or complete a habit for today with strict duplicate-reward protection!
-   * Blueprint Page 6 & 10: "Check for an existing completion record before awarding XP.
-   * The same habit should not grant duplicate XP for the same date."
-   */
   const toggleHabitCompletion = useCallback(
     (habitId, dateStr = todayStr) => {
       setState((prev) => {
@@ -251,20 +241,20 @@ export function GardenProvider({ children }) {
           (c) => c.habitId === habitId && c.date === dateStr
         );
 
-        // If already completed on this date, undo cleanly so user isn't stuck on accidental tap,
-        // and subtract exact xpAwarded so duplicate XP can NEVER be farmed by toggling!
         if (existing) {
           const nextCompletions = prev.completions.filter((c) => c.id !== existing.id);
           const nextXP = Math.max(0, prev.totalXP - (existing.xpAwarded || habit.xp));
+          const nextCoins = Math.max(0, (prev.user.coins || 0) - 15);
           return {
             ...prev,
+            user: { ...prev.user, coins: nextCoins },
             completions: nextCompletions,
             totalXP: nextXP,
           };
         }
 
-        // Award XP once for (habitId, dateStr)
         const xpGain = habit.xp || DIFFICULTIES[habit.difficulty]?.xp || 10;
+        const coinGain = 15;
         const prevLevel = calculateLevelInfo(prev.totalXP).level;
         const prevStreak = calculateStreakInfo(prev.habits, prev.completions, dateStr);
         const prevUnlocks = new Set(
@@ -286,6 +276,7 @@ export function GardenProvider({ children }) {
         };
         const nextCompletions = [...prev.completions, record];
         const nextTotalXP = prev.totalXP + xpGain;
+        const nextCoins = (prev.user.coins || 120) + coinGain;
         const nextLevelInfo = calculateLevelInfo(nextTotalXP);
         const nextStreak = calculateStreakInfo(prev.habits, nextCompletions, dateStr);
         const newlyUnlocked = computeGardenUnlocks({
@@ -295,13 +286,12 @@ export function GardenProvider({ children }) {
           longestStreak: nextStreak.longestStreak,
         }).filter((g) => g.unlocked && !prevUnlocks.has(g.id));
 
-        // Auto-place newly unlocked item onto an empty garden tile if space exists!
         let nextGrid = { ...(prev.gardenGrid || {}) };
         if (newlyUnlocked.length > 0) {
           const candidateSlots = [
-            '2,1', '1,2', '2,3', '3,2', '1,1', '1,3', '3,1', '3,3',
-            '0,2', '2,0', '2,4', '4,2', '0,0', '0,4', '4,0', '4,4',
-            '0,1', '0,3', '1,0', '1,4', '3,0', '3,4', '4,1', '4,3',
+            '1,1', '1,2', '1,0', '1,3',
+            '0,1', '0,2', '2,1', '2,2',
+            '0,0', '0,3', '2,0', '2,3',
           ];
           newlyUnlocked.forEach((unlockedItem) => {
             const freeKey = candidateSlots.find((k) => !nextGrid[k]);
@@ -311,8 +301,8 @@ export function GardenProvider({ children }) {
           });
         }
 
-        // Queue celebratory feedback
         setTimeout(() => {
+          setSparkleSignal((n) => n + 1);
           if (nextLevelInfo.level > prevLevel) {
             const unlockMsg =
               newlyUnlocked.length > 0
@@ -321,20 +311,20 @@ export function GardenProvider({ children }) {
             triggerCelebration({
               type: 'level_up',
               title: `Level ${nextLevelInfo.level} Reached!`,
-              subtitle: `+${xpGain} XP · ${unlockMsg}`,
+              subtitle: `+${xpGain} XP · +${coinGain} Coins · ${unlockMsg}`,
               unlockedItem: newlyUnlocked[0] || null,
             });
           } else if (newlyUnlocked.length > 0) {
             triggerCelebration({
               type: 'unlock',
               title: `New Garden Reward: ${newlyUnlocked[0].name}!`,
-              subtitle: `+${xpGain} XP · Added to your cozy garden!`,
+              subtitle: `+${xpGain} XP · +${coinGain} Coins · Planted on your 3D island!`,
               unlockedItem: newlyUnlocked[0],
             });
           } else {
             triggerCelebration({
               type: 'xp',
-              title: `+${xpGain} XP Earned!`,
+              title: `+${xpGain} XP  ·  +${coinGain} Sun Coins!`,
               subtitle: `"${habit.name}" completed for today`,
             });
           }
@@ -342,6 +332,7 @@ export function GardenProvider({ children }) {
 
         return {
           ...prev,
+          user: { ...prev.user, coins: nextCoins },
           completions: nextCompletions,
           totalXP: nextTotalXP,
           gardenGrid: nextGrid,
@@ -351,7 +342,48 @@ export function GardenProvider({ children }) {
     [todayStr, triggerCelebration]
   );
 
-  // Interactive 3D / 2.5D Garden Grid placement
+  // Interactive Sunshine Coin Bonus Widget action!
+  const claimSunshineCoins = useCallback(() => {
+    setSparkleSignal((n) => n + 1);
+    setState((prev) => {
+      if (prev.user.lastBonusDate === todayStr) {
+        setTimeout(() => {
+          triggerCelebration({
+            type: 'toast',
+            title: 'Garden Sparkle Shower! ✨',
+            subtitle: 'Complete more habits today to earn +15 Sun Coins each!',
+          });
+        }, 10);
+        return prev;
+      }
+      const nextCoins = (prev.user.coins || 120) + 25;
+      setTimeout(() => {
+        triggerCelebration({
+          type: 'xp',
+          title: '+25 Daily Sun Coins Claimed! ☀️',
+          subtitle: 'Your cozy floating sky island is glowing with sunshine!',
+        });
+      }, 10);
+      return {
+        ...prev,
+        user: {
+          ...prev.user,
+          coins: nextCoins,
+          lastBonusDate: todayStr,
+        },
+      };
+    });
+  }, [todayStr, triggerCelebration]);
+
+  const waterGardenSparkle = useCallback(() => {
+    setSparkleSignal((n) => n + 1);
+    triggerCelebration({
+      type: 'toast',
+      title: 'Watered Your Garden! 🌱',
+      subtitle: 'Fresh mountain waterfall mist nourished every plot.',
+    });
+  }, [triggerCelebration]);
+
   const placeGardenItem = useCallback((row, col, itemId) => {
     const key = `${row},${col}`;
     setState((prev) => {
@@ -371,7 +403,7 @@ export function GardenProvider({ children }) {
   const clearGardenGrid = useCallback(() => {
     setState((prev) => ({
       ...prev,
-      gardenGrid: { '2,2': 'starter_meadow' },
+      gardenGrid: { '1,1': 'starter_seed' },
     }));
   }, []);
 
@@ -379,20 +411,20 @@ export function GardenProvider({ children }) {
     const unlocked = gardenItems.filter((g) => g.unlocked);
     if (unlocked.length === 0) return;
     const layoutOrder = [
-      '2,2', '1,2', '2,1', '2,3', '3,2',
-      '1,1', '1,3', '3,1', '3,3',
-      '0,0', '0,4', '4,0', '4,4',
-      '0,2', '2,0', '2,4', '4,2',
+      '1,1', '1,2', '1,0',
+      '2,2', '2,1', '0,1',
+      '0,2', '2,0', '0,0',
     ];
     const nextGrid = {};
-    layoutOrder.slice(0, Math.min(layoutOrder.length, Math.max(unlocked.length, 6))).forEach((slot, idx) => {
+    layoutOrder.forEach((slot, idx) => {
       nextGrid[slot] = unlocked[idx % unlocked.length].id;
     });
     setState((prev) => ({ ...prev, gardenGrid: nextGrid }));
+    setSparkleSignal((n) => n + 1);
     triggerCelebration({
       type: 'toast',
-      title: 'Garden Harmonized!',
-      subtitle: 'Your unlocked plants and decorations were neatly arranged.',
+      title: 'Sky Island Harmonized!',
+      subtitle: 'All 12 raised timber beds were lovingly arranged.',
     });
   }, [gardenItems, triggerCelebration]);
 
@@ -408,11 +440,12 @@ export function GardenProvider({ children }) {
 
   const loadDemoGarden = useCallback(() => {
     setState((prev) => buildDemoGardenState(prev.user));
+    setSparkleSignal((n) => n + 1);
     triggerCelebration({
       type: 'unlock',
-      title: 'Demo Garden Loaded!',
-      subtitle: 'Explore 28 days of progress, unlocked 3D trees, streaks & analytics.',
-      unlockedItem: GARDEN_ITEMS.find((g) => g.id === 'small_tree'),
+      title: '3D Demo Sky Island Loaded!',
+      subtitle: 'Explore 28 days of streaks, sunflowers, stone lanterns & 340 Sun Coins.',
+      unlockedItem: GARDEN_ITEMS.find((g) => g.id === 'sunlit_flower'),
     });
   }, [triggerCelebration]);
 
@@ -423,6 +456,7 @@ export function GardenProvider({ children }) {
       ...fresh,
       user: {
         ...fresh.user,
+        displayName: prev.user.displayName || 'Anfas',
         theme: prev.user.theme,
       },
     }));
@@ -448,7 +482,7 @@ export function GardenProvider({ children }) {
           subtitle: `Loaded ${clean.habits.length} habits and ${clean.totalXP} XP.`,
         });
         return { ok: true };
-      } catch (err) {
+      } catch (_err) {
         return { ok: false, error: 'Could not parse JSON backup.' };
       }
     },
@@ -485,12 +519,15 @@ export function GardenProvider({ children }) {
       achievements,
       completedTodayMap,
       celebration,
+      sparkleSignal,
       dismissCelebration,
       addHabit,
       updateHabit,
       toggleArchiveHabit,
       deleteHabit,
       toggleHabitCompletion,
+      claimSunshineCoins,
+      waterGardenSparkle,
       placeGardenItem,
       clearGardenGrid,
       autoArrangeGarden,
@@ -512,12 +549,15 @@ export function GardenProvider({ children }) {
       achievements,
       completedTodayMap,
       celebration,
+      sparkleSignal,
       dismissCelebration,
       addHabit,
       updateHabit,
       toggleArchiveHabit,
       deleteHabit,
       toggleHabitCompletion,
+      claimSunshineCoins,
+      waterGardenSparkle,
       placeGardenItem,
       clearGardenGrid,
       autoArrangeGarden,

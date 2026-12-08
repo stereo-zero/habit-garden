@@ -1,18 +1,20 @@
 // Root Expo Router Layout for Habit Garden (Android + Web)
-import React, { useEffect } from 'react';
-import { Platform } from 'react-native';
+// Includes the 2-second Premium Blooming Fantasy Flower-Pot Splash Screen on app open!
+import React, { useEffect, useState } from 'react';
+import { Platform, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import SplashLoadingScreen from '../components/SplashLoadingScreen';
 import { GardenProvider, useGarden } from '../features/GardenContext';
 
 function ThemedRootStack() {
   const { user, theme } = useGarden();
+  const [showSplash, setShowSplash] = useState(true);
 
-  // Inject accessible visible keyboard focus styles & smooth background on Web
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-    document.title = 'Habit Garden — Grow Better Habits';
+    document.title = 'Habit Garden — Cozy 3D Habit Sanctuary';
     document.body.style.backgroundColor = theme.bg;
     let styleTag = document.getElementById('habit-garden-a11y-styles');
     if (!styleTag) {
@@ -33,7 +35,7 @@ function ThemedRootStack() {
   }, [theme]);
 
   return (
-    <>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <StatusBar style={user.theme === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
@@ -42,7 +44,10 @@ function ThemedRootStack() {
           contentStyle: { backgroundColor: theme.bg },
         }}
       />
-    </>
+      {showSplash && (
+        <SplashLoadingScreen onFinish={() => setShowSplash(false)} />
+      )}
+    </View>
   );
 }
 

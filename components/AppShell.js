@@ -1,10 +1,7 @@
-// Responsive Platform-Adaptive AppShell (Blueprint Section 2 & 4)
-// Web Desktop (>= 860px): Dark Forest Left Sidebar + Top Status Bar + Multi-column Content Area
-// Android & Narrow Web (< 860px): Compact Mobile Header + Scrollable Content + One-hand Bottom Navigation Bar
+// Cozy Game AppShell with Centered Floating Cream Capsule Navigation Dock
+// Every navigation tab & header icon features tactile spring-bounce & wiggle/spin micro-animations!
 import React from 'react';
 import {
-  Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,61 +12,42 @@ import { usePathname, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useGarden } from '../features/GardenContext';
 import { formatFriendlyDate } from '../utils/dateHelpers';
+import AnimatedPressable from './AnimatedPressable';
 import { CelebrationBanner } from './CelebrationOverlays';
+import { Coin3DIcon } from './GardenerAvatar';
 import IconRenderer from './IconRenderer';
 
-const NAV_ITEMS = [
-  {
-    route: '/',
-    webLabel: 'Dashboard',
-    mobileLabel: 'Home',
-    icon: 'Home',
-  },
-  {
-    route: '/habits',
-    webLabel: 'My Habits',
-    mobileLabel: 'Habits',
-    icon: 'ListChecks',
-  },
-  {
-    route: '/garden',
-    webLabel: 'My Garden',
-    mobileLabel: 'Garden',
-    icon: 'Flower2',
-  },
-  {
-    route: '/achievements',
-    webLabel: 'Achievements',
-    mobileLabel: 'Rewards',
-    icon: 'Trophy',
-  },
-  {
-    route: '/statistics',
-    webLabel: 'Statistics',
-    mobileLabel: 'Stats',
-    icon: 'BarChart3',
-  },
-  {
-    route: '/settings',
-    webLabel: 'Settings',
-    mobileLabel: 'Settings',
-    icon: 'Settings',
-  },
+const DOCK_ITEMS = [
+  { route: '/', label: 'Home', icon: 'Home' },
+  { route: '/habits', label: 'Habits', icon: 'Sprout' },
+  { route: '/garden', label: 'My Garden', icon: 'Trees' },
+  { route: '/achievements', label: 'Achievements', icon: 'Trophy' },
+  { route: '/statistics', label: 'Statistics', icon: 'BarChart3' },
+  { route: '/settings', label: 'Settings', icon: 'Settings' },
 ];
 
-export default function AppShell({ title, subtitle, headerRight, children }) {
+export default function AppShell({
+  title,
+  subtitle,
+  headerRight,
+  hideHeader = false,
+  scrollRef,
+  children,
+}) {
   const { width } = useWindowDimensions();
-  const isDesktop = width >= 860;
+  const isWide = width >= 780;
+  const isCompactDock = width < 520;
   const pathname = usePathname();
   const router = useRouter();
+
   const {
     user,
     theme,
     todayStr,
     levelInfo,
-    streakInfo,
     celebration,
     dismissCelebration,
+    claimSunshineCoins,
     updateUserPreferences,
   } = useGarden();
 
@@ -82,123 +60,34 @@ export default function AppShell({ title, subtitle, headerRight, children }) {
     updateUserPreferences({ theme: user.theme === 'dark' ? 'light' : 'dark' });
   };
 
+  const isDark = user.theme === 'dark';
+  const dockBg = isDark ? 'rgba(22, 38, 29, 0.96)' : 'rgba(251, 247, 238, 0.96)';
+  const dockBorder = isDark ? 'rgba(143, 175, 145, 0.28)' : 'rgba(255, 255, 255, 0.95)';
+  const activeCapsuleBg = '#7EA97B';
+
   return (
     <SafeAreaView
       style={[styles.safeRoot, { backgroundColor: theme.bg }]}
       edges={['top', 'left', 'right', 'bottom']}
     >
-      <View style={styles.rootRow}>
-        {/* DESKTOP LEFT SIDEBAR (Blueprint Web Navigation) */}
-        {isDesktop && (
-          <View style={[styles.sidebar, { backgroundColor: theme.sidebarBg }]}>
-            {/* Brand Logo */}
-            <View style={styles.brandRow}>
-              <View style={styles.logoBadge}>
-                <IconRenderer name="Sprout" size={24} color="#244B36" />
-              </View>
-              <View>
-                <Text style={[styles.brandName, { color: theme.sidebarText }]}>
-                  Habit Garden
-                </Text>
-                <Text style={[styles.brandTagline, { color: theme.sidebarMuted }]}>
-                  Grow a little every day
-                </Text>
-              </View>
-            </View>
-
-            {/* Navigation Links */}
-            <View style={styles.navList}>
-              {NAV_ITEMS.map((item) => {
-                const active = isRouteActive(item.route);
-                return (
-                  <Pressable
-                    key={item.route}
-                    accessibilityRole="link"
-                    accessibilityLabel={item.webLabel}
-                    onPress={() => router.push(item.route)}
-                    style={({ hovered }) => [
-                      styles.sidebarLink,
-                      {
-                        backgroundColor: active
-                          ? theme.sidebarActiveBg
-                          : hovered
-                          ? 'rgba(255,255,255,0.06)'
-                          : 'transparent',
-                      },
-                      Platform.OS === 'web' && { cursor: 'pointer' },
-                    ]}
-                  >
-                    <IconRenderer
-                      name={item.icon}
-                      size={20}
-                      color={active ? '#DCEBDD' : theme.sidebarMuted}
-                    />
-                    <Text
-                      style={[
-                        styles.sidebarLinkText,
-                        {
-                          color: active ? '#FFFFFF' : theme.sidebarMuted,
-                          fontWeight: active ? '800' : '600',
-                        },
-                      ]}
-                    >
-                      {item.webLabel}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {/* Sidebar Level Mini-Card */}
-            <View style={styles.sidebarProgressBox}>
-              <View style={styles.sidebarLevelHeader}>
-                <Text style={styles.sidebarLevelBadge}>
-                  LEVEL {levelInfo.level}
-                </Text>
-                <Text style={styles.sidebarXPText}>{levelInfo.totalXP} XP</Text>
-              </View>
-              <Text style={styles.sidebarRankTitle}>{levelInfo.title}</Text>
-              <View style={styles.sidebarBarTrack}>
-                <View
-                  style={[
-                    styles.sidebarBarFill,
-                    { width: `${levelInfo.progressPercent}%` },
-                  ]}
-                />
-              </View>
-              <Text style={styles.sidebarNextHint}>
-                {levelInfo.xpNeededForNext} XP to next reward
-              </Text>
-            </View>
-          </View>
-        )}
-
-        {/* MAIN CONTENT COLUMN */}
-        <View style={styles.mainCol}>
-          {/* Top Bar */}
+      <View style={styles.mainCol}>
+        {/* Optional Compact Page Top Bar (hidden on Home where 3D Sky Island HUD shines) */}
+        {!hideHeader && (
           <View
             style={[
               styles.topBar,
               {
                 backgroundColor: theme.bg,
                 borderBottomColor: theme.border,
-                paddingHorizontal: isDesktop ? 28 : 16,
+                paddingHorizontal: isWide ? 28 : 16,
               },
             ]}
           >
             <View style={{ flex: 1 }}>
-              {!isDesktop && (
-                <View style={styles.mobileBrandLine}>
-                  <IconRenderer name="Sprout" size={16} color={theme.primary} />
-                  <Text style={[styles.mobileBrandText, { color: theme.primary }]}>
-                    HABIT GARDEN
-                  </Text>
-                </View>
-              )}
               <Text
                 style={[
                   styles.pageTitle,
-                  { color: theme.text, fontSize: isDesktop ? 24 : 21 },
+                  { color: theme.text, fontSize: isWide ? 24 : 20 },
                 ]}
                 numberOfLines={1}
               >
@@ -212,43 +101,45 @@ export default function AppShell({ title, subtitle, headerRight, children }) {
               </Text>
             </View>
 
-            {/* Status Pills + Theme Toggle */}
             <View style={styles.topActions}>
-              <View
+              <AnimatedPressable
+                accessibilityLabel={`Sun Coins: ${user.coins ?? 120}`}
+                wiggle
+                onPress={claimSunshineCoins}
                 style={[
                   styles.statPill,
                   {
-                    backgroundColor: theme.accentGoldSoft,
+                    backgroundColor: theme.bgElevated,
                     borderColor: theme.border,
                   },
                 ]}
               >
-                <IconRenderer name="Flame" size={15} color={theme.accentGold} />
+                <Coin3DIcon size={18} />
                 <Text style={[styles.statPillText, { color: theme.text }]}>
-                  {streakInfo.currentStreak}d
+                  {user.coins ?? 120}
                 </Text>
-              </View>
+              </AnimatedPressable>
 
-              <View
-                style={[
-                  styles.statPill,
-                  {
-                    backgroundColor: theme.bgSoft,
-                    borderColor: theme.borderStrong,
-                  },
-                ]}
-              >
-                <IconRenderer name="Sparkles" size={15} color={theme.primary} />
-                <Text style={[styles.statPillText, { color: theme.text }]}>
-                  Lv {levelInfo.level} · {levelInfo.totalXP} XP
-                </Text>
-              </View>
+              {isWide && (
+                <View
+                  style={[
+                    styles.statPill,
+                    {
+                      backgroundColor: theme.bgSoft,
+                      borderColor: theme.borderStrong,
+                    },
+                  ]}
+                >
+                  <IconRenderer name="Sparkles" size={15} color={theme.primary} />
+                  <Text style={[styles.statPillText, { color: theme.text }]}>
+                    Lv {levelInfo.level} · {levelInfo.totalXP} XP
+                  </Text>
+                </View>
+              )}
 
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Switch to ${
-                  user.theme === 'dark' ? 'light' : 'dark'
-                } theme`}
+              <AnimatedPressable
+                accessibilityLabel={`Switch to ${isDark ? 'light' : 'dark'} theme`}
+                spin
                 onPress={toggleTheme}
                 style={[
                   styles.themeBtn,
@@ -256,90 +147,115 @@ export default function AppShell({ title, subtitle, headerRight, children }) {
                     backgroundColor: theme.bgElevated,
                     borderColor: theme.border,
                   },
-                  Platform.OS === 'web' && { cursor: 'pointer' },
                 ]}
               >
                 <IconRenderer
-                  name={user.theme === 'dark' ? 'Sun' : 'Moon'}
+                  name={isDark ? 'Sun' : 'Moon'}
                   size={18}
                   color={theme.text}
                 />
-              </Pressable>
+              </AnimatedPressable>
 
               {headerRight}
             </View>
           </View>
+        )}
 
-          {/* Scrollable Page Content */}
-          <ScrollView
-            style={styles.scrollArea}
-            contentContainerStyle={[
-              styles.scrollContent,
+        {/* Scrollable Main Content */}
+        <ScrollView
+          ref={scrollRef}
+          style={styles.scrollArea}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingHorizontal: isWide ? 24 : 12,
+              paddingTop: hideHeader ? (isWide ? 14 : 8) : 18,
+              paddingBottom: 112,
+            },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.maxWidthWrap}>{children}</View>
+        </ScrollView>
+
+        {/* FLOATING CREAM CAPSULE NAVIGATION DOCK (Matches Reference Image!) */}
+        <View style={styles.dockOuterWrap} pointerEvents="box-none">
+          <View
+            style={[
+              styles.dockCapsule,
               {
-                paddingHorizontal: isDesktop ? 28 : 16,
-                paddingBottom: isDesktop ? 40 : 92,
+                backgroundColor: dockBg,
+                borderColor: dockBorder,
+                paddingHorizontal: isCompactDock ? 5 : 8,
+                paddingVertical: isCompactDock ? 5 : 6,
               },
             ]}
-            showsVerticalScrollIndicator={false}
           >
-            <View style={styles.maxWidthWrap}>{children}</View>
-          </ScrollView>
-
-          {/* ANDROID / MOBILE BOTTOM NAVIGATION BAR */}
-          {!isDesktop && (
-            <View
-              style={[
-                styles.bottomNav,
-                {
-                  backgroundColor: theme.bgElevated,
-                  borderTopColor: theme.border,
-                },
-              ]}
-            >
-              {NAV_ITEMS.map((item) => {
-                const active = isRouteActive(item.route);
-                return (
-                  <Pressable
-                    key={item.route}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: active }}
-                    accessibilityLabel={item.mobileLabel}
-                    onPress={() => router.push(item.route)}
-                    style={styles.bottomTab}
+            {DOCK_ITEMS.map((item) => {
+              const active = isRouteActive(item.route);
+              const spinGear = item.icon === 'Settings';
+              return (
+                <AnimatedPressable
+                  key={item.route}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={item.label}
+                  scaleDown={0.88}
+                  popScale={1.1}
+                  wiggle={!spinGear}
+                  spin={spinGear}
+                  onPress={() => router.push(item.route)}
+                  style={[
+                    styles.dockTab,
+                    {
+                      backgroundColor: active ? activeCapsuleBg : 'transparent',
+                      paddingHorizontal: isCompactDock ? 8 : isWide ? 18 : 11,
+                      paddingVertical: isCompactDock ? 7 : 8,
+                    },
+                  ]}
+                >
+                  <IconRenderer
+                    name={item.icon}
+                    size={isCompactDock ? 18 : 20}
+                    color={
+                      active
+                        ? '#FFFFFF'
+                        : isDark
+                        ? '#A8C2AE'
+                        : '#4B6653'
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.dockLabel,
+                      {
+                        fontSize: isCompactDock ? 9.5 : 11.5,
+                        color: active
+                          ? '#FFFFFF'
+                          : isDark
+                          ? '#B5CCB9'
+                          : '#445C4B',
+                        fontWeight: active ? '800' : '700',
+                      },
+                    ]}
+                    numberOfLines={1}
                   >
-                    <View
-                      style={[
-                        styles.bottomIconPill,
-                        active && { backgroundColor: theme.bgSoft },
-                      ]}
-                    >
-                      <IconRenderer
-                        name={item.icon}
-                        size={19}
-                        color={active ? theme.primary : theme.textMuted}
-                      />
-                    </View>
-                    <Text
-                      style={[
-                        styles.bottomTabText,
-                        {
-                          color: active ? theme.primary : theme.textMuted,
-                          fontWeight: active ? '800' : '600',
-                        },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {item.mobileLabel}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
+                    {isCompactDock && item.label === 'Achievements'
+                      ? 'Awards'
+                      : isCompactDock && item.label === 'Statistics'
+                      ? 'Stats'
+                      : isCompactDock && item.label === 'My Garden'
+                      ? 'Garden'
+                      : item.label}
+                  </Text>
+                </AnimatedPressable>
+              );
+            })}
+          </View>
         </View>
       </View>
 
-      {/* Global Celebratory XP / Level-up / Plant Unlock Toast */}
+      {/* Celebratory XP / Coins / Level-Up / Plant Unlock Toast */}
       <CelebrationBanner
         celebration={celebration}
         onDismiss={dismissCelebration}
@@ -353,125 +269,20 @@ const styles = StyleSheet.create({
   safeRoot: {
     flex: 1,
   },
-  rootRow: {
-    flex: 1,
-    flexDirection: 'row',
-  },
-  sidebar: {
-    width: 252,
-    paddingHorizontal: 18,
-    paddingVertical: 22,
-    justifyContent: 'space-between',
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 6,
-    marginBottom: 24,
-  },
-  logoBadge: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: '#DCEBDD',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandName: {
-    fontSize: 19,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-  },
-  brandTagline: {
-    fontSize: 12,
-    marginTop: 1,
-  },
-  navList: {
-    flex: 1,
-    gap: 6,
-  },
-  sidebarLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-  },
-  sidebarLinkText: {
-    fontSize: 14.5,
-  },
-  sidebarProgressBox: {
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderRadius: 18,
-    padding: 15,
-    borderWidth: 1,
-    borderColor: 'rgba(220, 235, 221, 0.14)',
-  },
-  sidebarLevelHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  sidebarLevelBadge: {
-    color: '#DCEBDD',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.7,
-  },
-  sidebarXPText: {
-    color: '#F0B849',
-    fontSize: 12.5,
-    fontWeight: '800',
-  },
-  sidebarRankTitle: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '800',
-    marginTop: 4,
-    marginBottom: 10,
-  },
-  sidebarBarTrack: {
-    height: 7,
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  sidebarBarFill: {
-    height: '100%',
-    backgroundColor: '#8FAF91',
-    borderRadius: 999,
-  },
-  sidebarNextHint: {
-    color: '#A8C4AE',
-    fontSize: 11.5,
-    marginTop: 8,
-  },
   mainCol: {
     flex: 1,
+    position: 'relative',
   },
   topBar: {
-    paddingVertical: 14,
+    paddingVertical: 13,
     borderBottomWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
   },
-  mobileBrandLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginBottom: 2,
-  },
-  mobileBrandText: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    letterSpacing: 0.9,
-  },
   pageTitle: {
-    fontWeight: '800',
+    fontWeight: '900',
     letterSpacing: -0.4,
   },
   pageSubtitle: {
@@ -486,20 +297,20 @@ const styles = StyleSheet.create({
   statPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 1,
   },
   statPillText: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '800',
   },
   themeBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -507,33 +318,42 @@ const styles = StyleSheet.create({
   scrollArea: {
     flex: 1,
   },
-  scrollContent: {
-    paddingTop: 20,
-  },
+  scrollContent: {},
   maxWidthWrap: {
     width: '100%',
-    maxWidth: 1180,
+    maxWidth: 1140,
     alignSelf: 'center',
   },
-  bottomNav: {
-    flexDirection: 'row',
-    borderTopWidth: 1,
-    paddingVertical: 6,
-    paddingHorizontal: 4,
+  dockOuterWrap: {
+    position: 'absolute',
+    bottom: 12,
+    left: 10,
+    right: 10,
+    alignItems: 'center',
+    zIndex: 100,
   },
-  bottomTab: {
+  dockCapsule: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 999,
+    borderWidth: 1.5,
+    width: '100%',
+    maxWidth: 690,
+    shadowColor: '#112619',
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 10,
+  },
+  dockTab: {
     flex: 1,
-    minHeight: 52,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
   },
-  bottomIconPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  bottomTabText: {
-    fontSize: 10.5,
+  dockLabel: {
+    letterSpacing: -0.1,
   },
 });

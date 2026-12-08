@@ -1,5 +1,4 @@
 // Cross-Platform Persistence Service (AsyncStorage on Android + localStorage on Web)
-// Implements Blueprint Section 8 & 10 rules: safe fallbacks, validation, JSON export/import.
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { formatDateKey } from '../utils/dateHelpers';
@@ -11,19 +10,24 @@ export function createInitialState() {
   return {
     version: 1,
     user: {
-      displayName: 'Gardener',
-      theme: 'light', // 'light' | 'dark'
-      gardenLighting: 'day', // 'day' | 'sunset' | 'night'
-      gardenViewMode: '3d', // '3d' | '2d'
+      displayName: 'Anfas',
+      coins: 120,
+      lastBonusDate: null,
+      theme: 'light',
+      gardenLighting: 'day',
+      gardenViewMode: '3d',
       reducedMotion: false,
       createdAt: today,
     },
     habits: [],
     completions: [],
     totalXP: 0,
-    // 5x5 grid placements keyed by "row,col" -> gardenItemId
+    // 3x4 hero raised timber plots keyed by "row,col" -> gardenItemId
     gardenGrid: {
-      '2,2': 'starter_meadow',
+      '1,0': 'small_plant',
+      '1,1': 'starter_seed',
+      '2,2': 'sunlit_flower',
+      '2,3': 'stone_lantern',
     },
   };
 }
@@ -50,15 +54,22 @@ export function sanitizeState(raw) {
   const totalXP = Math.max(computedXP, Number(raw.totalXP) || 0);
 
   const gardenGrid =
-    raw.gardenGrid && typeof raw.gardenGrid === 'object'
+    raw.gardenGrid && typeof raw.gardenGrid === 'object' && Object.keys(raw.gardenGrid).length > 0
       ? raw.gardenGrid
       : fallback.gardenGrid;
+
+  const rawUser = raw.user && typeof raw.user === 'object' ? raw.user : {};
 
   return {
     version: 1,
     user: {
       ...fallback.user,
-      ...(raw.user && typeof raw.user === 'object' ? raw.user : {}),
+      ...rawUser,
+      displayName:
+        !rawUser.displayName || rawUser.displayName === 'Gardener' || rawUser.displayName === 'Aria'
+          ? 'Anfas'
+          : rawUser.displayName,
+      coins: typeof rawUser.coins === 'number' ? rawUser.coins : 120 + completions.length * 5,
     },
     habits,
     completions,

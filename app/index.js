@@ -1,38 +1,41 @@
-// Screen 1: Dashboard (Blueprint Section 3A & 4)
-// Welcome message, Level & XP, Today's completion count/percentage, Streak summary,
-// Today's scheduled habits with completion controls, 3D Garden preview & next reward progress.
-import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+// Screen 1: Home / Sky Island Sanctuary
+// Panoramic Cozy 3D Floating Sky Island Hero with Floating HUD Widgets (Anfas 🌿, Progress, Streak, Coins),
+// Interactive Daily Widgets (Hydration Dew, Garden Vibe, Focus Timer), and Today's Habits Checklist.
+import React, { useMemo, useRef, useState } from 'react';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import AnimatedPressable from '../components/AnimatedPressable';
 import AppShell from '../components/AppShell';
+import DailyWidgetsRow from '../components/DailyWidgetsRow';
 import Garden3DScene from '../components/Garden3DScene';
+import GardenHudWidgets from '../components/GardenHudWidgets';
 import GardenItemVisual from '../components/GardenItemVisual';
 import HabitCard from '../components/HabitCard';
 import HabitFormModal from '../components/HabitFormModal';
 import IconRenderer from '../components/IconRenderer';
 import PrimaryButton from '../components/PrimaryButton';
-import ProgressCard from '../components/ProgressCard';
 import { EmptyState, SectionHeader } from '../components/SectionHeader';
 import { useGarden } from '../features/GardenContext';
-import { formatFriendlyDate, getGreeting } from '../utils/dateHelpers';
 
-export default function DashboardScreen() {
+export default function HomeScreen() {
   const { width } = useWindowDimensions();
-  const isTwoCol = width >= 1120;
+  const isWide = width >= 880;
   const router = useRouter();
+  const scrollRef = useRef(null);
+
   const {
     user,
     habits,
     gardenGrid,
-    todayStr,
     theme,
-    levelInfo,
     streakInfo,
     analytics,
     gardenItems,
     completedTodayMap,
+    sparkleSignal,
     addHabit,
     toggleHabitCompletion,
+    waterGardenSparkle,
     loadDemoGarden,
   } = useGarden();
 
@@ -43,133 +46,87 @@ export default function DashboardScreen() {
     [habits]
   );
 
-  const unlockedCount = useMemo(
-    () => gardenItems.filter((g) => g.unlocked).length,
-    [gardenItems]
-  );
-
   const nextLockedItem = useMemo(
     () => gardenItems.find((g) => !g.unlocked) || null,
     [gardenItems]
   );
 
-  const greeting = `${getGreeting()}, ${user.displayName || 'Gardener'}`;
   const allDoneToday =
     analytics.todaysHabits.length > 0 &&
     analytics.todaysCompletedCount === analytics.todaysHabits.length;
 
+  const heroHeight = width >= 960 ? 510 : width >= 640 ? 455 : 415;
+
+  const scrollToHabits = () => {
+    if (scrollRef.current && scrollRef.current.scrollTo) {
+      scrollRef.current.scrollTo({ y: heroHeight + 40, animated: true });
+    }
+  };
+
   return (
-    <AppShell
-      title={greeting}
-      subtitle={`${formatFriendlyDate(todayStr)} · Level ${levelInfo.level} ${levelInfo.title}`}
-      headerRight={
-        <PrimaryButton
-          label={width >= 540 ? 'New Habit' : 'New'}
-          icon="Plus"
-          size="sm"
-          onPress={() => setModalOpen(true)}
-          theme={theme}
-        />
-      }
-    >
-      {/* First-Time / Empty Sanctuary Onboarding Hero with 1-Click Demo Option */}
-      {activeHabits.length === 0 && (
-        <View
-          style={[
-            styles.onboardingHero,
-            {
-              backgroundColor: theme.bgSoft,
-              borderColor: theme.borderStrong,
-            },
-          ]}
-        >
-          <View style={{ flex: 1 }}>
-            <View style={styles.welcomeBadge}>
-              <IconRenderer name="Sprout" size={15} color={theme.primary} />
-              <Text style={[styles.welcomeBadgeText, { color: theme.primary }]}>
-                WELCOME TO HABIT GARDEN
-              </Text>
-            </View>
-            <Text style={[styles.heroHeadline, { color: theme.text }]}>
-              Grow better daily habits. Watch your cozy 3D garden bloom.
-            </Text>
-            <Text style={[styles.heroDesc, { color: theme.textSecondary }]}>
-              Start fresh by planting your first daily routine, or load a full 28-day demo
-              garden with streaks, analytics, and unlocked 3D trees to explore everything right away.
-            </Text>
-            <View style={styles.heroActions}>
-              <PrimaryButton
-                label="Plant My First Habit"
-                icon="Plus"
-                onPress={() => setModalOpen(true)}
-                theme={theme}
-              />
-              <PrimaryButton
-                label="✨ Load Rich Demo Garden"
-                variant="gold"
-                onPress={loadDemoGarden}
-                theme={theme}
-              />
-            </View>
-          </View>
+    <AppShell hideHeader scrollRef={scrollRef}>
+      {/* PANORAMIC COZY 3D FLOATING SKY ISLAND HERO + FLOATING GAME HUD WIDGETS */}
+      <Garden3DScene
+        gardenGrid={gardenGrid}
+        lighting={user.gardenLighting || 'day'}
+        reducedMotion={user.reducedMotion}
+        sparkleSignal={sparkleSignal}
+        onTilePress={() => waterGardenSparkle()}
+        height={heroHeight}
+        theme={theme}
+        hudOverlay={
+          <GardenHudWidgets
+            onPressProgress={scrollToHabits}
+            activePlantId={gardenGrid?.['1,1'] || 'starter_seed'}
+          />
+        }
+      />
+
+      {/* Quick Action Bar right beneath the 3D Sky Island */}
+      <View style={styles.quickActionsBar}>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.supportiveLine, { color: theme.textSecondary }]}>
+            ✨ {streakInfo.supportiveMessage}
+          </Text>
         </View>
-      )}
-
-      {/* Top Summary Strip (Blueprint Example: Level 4 · 450 XP · 3 of 5 habits completed · 7-day streak) */}
-      <View style={[styles.statsGrid, isTwoCol && styles.statsGridWide]}>
-        <ProgressCard
-          style={styles.statCardItem}
-          icon="ListChecks"
-          eyebrow="Today's Habits"
-          value={
-            analytics.todaysHabits.length > 0
-              ? `${analytics.todaysCompletedCount} of ${analytics.todaysHabits.length} done`
-              : '0 scheduled'
-          }
-          subtitle={
-            analytics.todaysHabits.length > 0
-              ? `${analytics.todaysPercent}% completed today`
-              : 'Add a habit scheduled for today'
-          }
-          progressPercent={analytics.todaysPercent}
-          progressColor={theme.success}
-          highlight={allDoneToday}
-          theme={theme}
-        />
-
-        <ProgressCard
-          style={styles.statCardItem}
-          icon="Sparkles"
-          eyebrow={`Level ${levelInfo.level} · ${levelInfo.title}`}
-          value={`${levelInfo.totalXP} XP`}
-          subtitle={`${levelInfo.xpNeededForNext} XP until Level ${levelInfo.level + 1} (${levelInfo.nextRewardSummary})`}
-          progressPercent={levelInfo.progressPercent}
-          progressColor={theme.primary}
-          theme={theme}
-        />
-
-        <ProgressCard
-          style={styles.statCardItem}
-          icon="Flame"
-          iconColor={theme.accentGold}
-          iconBg={theme.accentGoldSoft}
-          eyebrow="Current Streak"
-          value={`${streakInfo.currentStreak} ${
-            streakInfo.currentStreak === 1 ? 'day' : 'days'
-          }`}
-          subtitle={`Best streak: ${streakInfo.longestStreak}d · ${unlockedCount}/${gardenItems.length} garden items unlocked`}
-          theme={theme}
-        />
+        <View style={styles.quickBtns}>
+          {activeHabits.length === 0 && (
+            <PrimaryButton
+              label="✨ Load 3D Demo Garden"
+              variant="gold"
+              size="sm"
+              onPress={loadDemoGarden}
+              theme={theme}
+            />
+          )}
+          <PrimaryButton
+            label="Customize Island"
+            icon="Trees"
+            variant="secondary"
+            size="sm"
+            onPress={() => router.push('/garden')}
+            theme={theme}
+          />
+          <PrimaryButton
+            label="Plant Habit"
+            icon="Plus"
+            size="sm"
+            onPress={() => setModalOpen(true)}
+            theme={theme}
+          />
+        </View>
       </View>
 
-      {/* Main Responsive Two-Column Area (Habits Left + 3D Garden Preview Right on Web) */}
-      <View style={[styles.mainColumns, isTwoCol && styles.mainColumnsWide]}>
-        {/* LEFT COLUMN: Today's Scheduled Habits */}
-        <View style={styles.leftCol}>
+      {/* INTERACTIVE DAILY WIDGETS ROW (Hydration Dew, Daily Garden Vibe, Cozy Focus Timer) */}
+      <DailyWidgetsRow />
+
+      {/* TODAY'S HABITS + NEXT UNLOCK REWARD */}
+      <View style={[styles.lowerGrid, isWide && styles.lowerGridWide]}>
+        <View style={{ flex: 1 }}>
           <SectionHeader
-            title="Today's Garden Care"
-            subtitle={streakInfo.supportiveMessage}
-            actionLabel="Manage All"
+            title="Today's Garden Routines"
+            subtitle="Tap any habit icon or Complete button to earn XP & Sun Coins"
+            actionLabel="All Habits"
             onAction={() => router.push('/habits')}
             theme={theme}
           />
@@ -187,10 +144,10 @@ export default function DashboardScreen() {
               <IconRenderer name="Sun" size={22} color={theme.success} />
               <View style={{ flex: 1 }}>
                 <Text style={[styles.allDoneTitle, { color: theme.text }]}>
-                  Every scheduled habit is complete for today!
+                  All scheduled habits complete for today!
                 </Text>
                 <Text style={[styles.allDoneSub, { color: theme.textSecondary }]}>
-                  Your garden soaked up today's sunshine. Enjoy a restful evening!
+                  Your floating sky island is basking in golden sunshine.
                 </Text>
               </View>
             </View>
@@ -201,27 +158,26 @@ export default function DashboardScreen() {
               icon="Sprout"
               title={
                 activeHabits.length === 0
-                  ? 'Your habit checklist is empty'
+                  ? 'Ready to grow your first habit?'
                   : 'No habits scheduled for today'
               }
               message={
                 activeHabits.length === 0
-                  ? 'Create a gentle daily habit like "Read 10 pages" or "Drink water" to earn XP and unlock plants.'
-                  : 'Enjoy your rest day, or plant a new daily habit if you want to tend your garden today.'
+                  ? 'Plant a daily routine like "Read 15 pages" or tap "Load 3D Demo Garden" to fill your sky island with sunflowers, lanterns, and 28 days of streaks!'
+                  : 'Enjoy your peaceful rest day, or plant a new daily habit anytime.'
               }
               theme={theme}
             >
               <PrimaryButton
-                label="Create a Habit"
+                label="Plant My First Habit"
                 icon="Plus"
                 onPress={() => setModalOpen(true)}
                 theme={theme}
               />
               {activeHabits.length === 0 && (
                 <PrimaryButton
-                  label="Load Demo Garden"
-                  variant="secondary"
-                  icon="Wand2"
+                  label="✨ Load Rich 3D Demo"
+                  variant="gold"
                   onPress={loadDemoGarden}
                   theme={theme}
                 />
@@ -240,91 +196,52 @@ export default function DashboardScreen() {
           )}
         </View>
 
-        {/* RIGHT COLUMN: Live 3D Cozy Garden Preview + Next Reward Progress */}
-        <View style={[styles.rightCol, isTwoCol && { width: 375 }]}>
-          <SectionHeader
-            title="My Cozy Garden"
-            subtitle={`${unlockedCount} plants & decorations unlocked`}
-            actionLabel="Decorate 3D"
-            onAction={() => router.push('/garden')}
-            theme={theme}
-          />
-
-          <Garden3DScene
-            gardenGrid={gardenGrid}
-            lighting={user.gardenLighting || 'day'}
-            viewMode={user.gardenViewMode || '3d'}
-            reducedMotion={user.reducedMotion}
-            height={285}
-            compact
-            theme={theme}
-          />
-
-          {/* Next Garden Reward Progress Card */}
-          {nextLockedItem ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Next garden reward: ${nextLockedItem.name}`}
+        {/* Side Next Botanical Reward Card */}
+        {nextLockedItem && (
+          <View style={isWide ? { width: 320 } : { width: '100%' }}>
+            <SectionHeader
+              title="Next Botanical Unlock"
+              subtitle="Keep checking off habits to bloom"
+              theme={theme}
+            />
+            <AnimatedPressable
+              accessibilityLabel={`Next unlock: ${nextLockedItem.name}`}
+              wiggle
               onPress={() => router.push('/garden')}
               style={[
-                styles.nextRewardCard,
+                styles.nextCard,
                 {
                   backgroundColor: theme.bgElevated,
                   borderColor: theme.border,
                 },
               ]}
             >
-              <View style={[styles.nextArtBox, { backgroundColor: theme.bgSoft }]}>
-                <GardenItemVisual itemId={nextLockedItem.id} size={52} />
+              <View style={[styles.nextArtCircle, { backgroundColor: theme.bgSoft }]}>
+                <GardenItemVisual itemId={nextLockedItem.id} size={64} />
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.nextEyebrow, { color: theme.accentBrown }]}>
-                  NEXT GARDEN UNLOCK
-                </Text>
-                <Text style={[styles.nextTitle, { color: theme.text }]}>
-                  {nextLockedItem.name}
-                </Text>
-                <Text style={[styles.nextRule, { color: theme.textSecondary }]}>
-                  {nextLockedItem.unlockText}
-                </Text>
-                <View style={[styles.nextTrack, { backgroundColor: theme.bgSubtle }]}>
-                  <View
-                    style={[
-                      styles.nextFill,
-                      {
-                        width: `${nextLockedItem.progress}%`,
-                        backgroundColor: theme.secondary,
-                      },
-                    ]}
-                  />
-                </View>
-              </View>
-              <Text style={[styles.nextPct, { color: theme.primary }]}>
-                {nextLockedItem.progress}%
+              <Text style={[styles.nextName, { color: theme.text }]}>
+                {nextLockedItem.name}
               </Text>
-            </Pressable>
-          ) : (
-            <View
-              style={[
-                styles.nextRewardCard,
-                {
-                  backgroundColor: theme.bgSoft,
-                  borderColor: theme.borderStrong,
-                },
-              ]}
-            >
-              <IconRenderer name="Crown" size={28} color={theme.accentGold} />
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.nextTitle, { color: theme.text }]}>
-                  All Garden Treasures Unlocked!
-                </Text>
-                <Text style={[styles.nextRule, { color: theme.textSecondary }]}>
-                  You have reached Master Gardener mastery.
-                </Text>
+              <Text style={[styles.nextDesc, { color: theme.textSecondary }]}>
+                {nextLockedItem.description}
+              </Text>
+              <View style={[styles.nextBarTrack, { backgroundColor: theme.bgSubtle }]}>
+                <View
+                  style={[
+                    styles.nextBarFill,
+                    {
+                      width: `${nextLockedItem.progress}%`,
+                      backgroundColor: theme.primary,
+                    },
+                  ]}
+                />
               </View>
-            </View>
-          )}
-        </View>
+              <Text style={[styles.nextRule, { color: theme.primary }]}>
+                {nextLockedItem.unlockText} ({nextLockedItem.progress}%)
+              </Text>
+            </AnimatedPressable>
+          </View>
+        )}
       </View>
 
       <HabitFormModal
@@ -338,69 +255,35 @@ export default function DashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  onboardingHero: {
-    borderRadius: 22,
-    borderWidth: 1.5,
-    padding: 22,
-    marginBottom: 20,
-  },
-  welcomeBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 8,
-  },
-  welcomeBadgeText: {
-    fontSize: 11.5,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  heroHeadline: {
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-    marginBottom: 6,
-  },
-  heroDesc: {
-    fontSize: 14,
-    lineHeight: 21,
-    maxWidth: 700,
-    marginBottom: 16,
-  },
-  heroActions: {
+  quickActionsBar: {
+    marginTop: 14,
     flexDirection: 'row',
     flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 10,
   },
-  statsGrid: {
-    gap: 12,
-    marginBottom: 24,
+  supportiveLine: {
+    fontSize: 13.5,
+    fontWeight: '700',
   },
-  statsGridWide: {
+  quickBtns: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
   },
-  statCardItem: {
-    flex: 1,
+  lowerGrid: {
+    gap: 22,
   },
-  mainColumns: {
-    gap: 24,
-  },
-  mainColumnsWide: {
+  lowerGridWide: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-  },
-  leftCol: {
-    flex: 1,
-  },
-  rightCol: {
-    width: '100%',
-    gap: 12,
   },
   allDoneBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
     padding: 14,
     marginBottom: 14,
@@ -413,48 +296,45 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     marginTop: 2,
   },
-  nextRewardCard: {
-    marginTop: 12,
-    borderRadius: 18,
+  nextCard: {
+    borderRadius: 22,
     borderWidth: 1,
-    padding: 14,
-    flexDirection: 'row',
+    padding: 20,
     alignItems: 'center',
-    gap: 12,
   },
-  nextArtBox: {
-    width: 60,
-    height: 60,
-    borderRadius: 15,
+  nextArtCircle: {
+    width: 84,
+    height: 84,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 12,
   },
-  nextEyebrow: {
-    fontSize: 10.5,
+  nextName: {
+    fontSize: 17,
     fontWeight: '800',
-    letterSpacing: 0.7,
+    textAlign: 'center',
   },
-  nextTitle: {
-    fontSize: 15.5,
-    fontWeight: '800',
-    marginTop: 1,
+  nextDesc: {
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: 'center',
+    marginTop: 4,
+    marginBottom: 14,
   },
-  nextRule: {
-    fontSize: 12.5,
-    marginTop: 2,
-    marginBottom: 8,
-  },
-  nextTrack: {
-    height: 6,
+  nextBarTrack: {
+    width: '100%',
+    height: 8,
     borderRadius: 999,
     overflow: 'hidden',
+    marginBottom: 8,
   },
-  nextFill: {
+  nextBarFill: {
     height: '100%',
     borderRadius: 999,
   },
-  nextPct: {
-    fontSize: 14,
+  nextRule: {
+    fontSize: 12.5,
     fontWeight: '800',
   },
 });

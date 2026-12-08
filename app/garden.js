@@ -1,15 +1,16 @@
-// Screen 3: My Garden (Blueprint Section 3C, 4 & 5)
-// Interactive 3D Floating Garden Island + 5x5 Placement Editor + Unlocked/Locked Collection Catalog
+// Screen 3: My Garden (3D Floating Sky Island Customizer & Botanical Catalog)
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import AnimatedPressable from '../components/AnimatedPressable';
 import AppShell from '../components/AppShell';
 import Garden3DScene from '../components/Garden3DScene';
 import GardenItemCard from '../components/GardenItemCard';
 import IconRenderer from '../components/IconRenderer';
 import PrimaryButton from '../components/PrimaryButton';
 import { SectionHeader } from '../components/SectionHeader';
-import { GARDEN_GRID_SIZE } from '../constants/gameRules';
 import { useGarden } from '../features/GardenContext';
+
+const HERO_PLOT_TOTAL = 9; // 3x3 prominent raised timber beds
 
 export default function MyGardenScreen() {
   const { width } = useWindowDimensions();
@@ -20,14 +21,15 @@ export default function MyGardenScreen() {
     theme,
     levelInfo,
     gardenItems,
+    sparkleSignal,
     placeGardenItem,
     clearGardenGrid,
     autoArrangeGarden,
     updateUserPreferences,
   } = useGarden();
 
-  const [selectedTool, setSelectedTool] = useState('starter_meadow');
-  const [filterTab, setFilterTab] = useState('all'); // 'all' | 'unlocked' | 'locked'
+  const [selectedTool, setSelectedTool] = useState('sunlit_flower');
+  const [filterTab, setFilterTab] = useState('all');
 
   const unlockedCount = useMemo(
     () => gardenItems.filter((g) => g.unlocked).length,
@@ -43,7 +45,7 @@ export default function MyGardenScreen() {
   }, [gardenGrid]);
 
   const totalPlaced = useMemo(
-    () => Object.values(gardenGrid || {}).filter(Boolean).length,
+    () => Math.min(HERO_PLOT_TOTAL, Object.values(gardenGrid || {}).filter(Boolean).length),
     [gardenGrid]
   );
 
@@ -67,7 +69,7 @@ export default function MyGardenScreen() {
 
   return (
     <AppShell
-      title="My Garden"
+      title="My 3D Sky Garden"
       subtitle={`Level ${levelInfo.level} ${levelInfo.title} · ${unlockedCount} of ${gardenItems.length} botanical rewards unlocked`}
       headerRight={
         <PrimaryButton
@@ -80,21 +82,21 @@ export default function MyGardenScreen() {
         />
       }
     >
-      {/* Interactive 3D Floating Island Stage */}
+      {/* Interactive 3D Floating Sky Island Decorator */}
       <Garden3DScene
         gardenGrid={gardenGrid}
         selectedTool={selectedTool}
         onTilePress={handleTilePress}
         lighting={user.gardenLighting || 'day'}
         onChangeLighting={(mode) => updateUserPreferences({ gardenLighting: mode })}
-        viewMode={user.gardenViewMode || '3d'}
-        onChangeViewMode={(mode) => updateUserPreferences({ gardenViewMode: mode })}
+        showLightingControls
         reducedMotion={user.reducedMotion}
-        height={width >= 860 ? 430 : 350}
+        sparkleSignal={sparkleSignal}
+        height={width >= 860 ? 465 : 390}
         theme={theme}
       />
 
-      {/* Garden Designer Toolbar */}
+      {/* Garden Designer Brush Toolbar */}
       <View
         style={[
           styles.toolbar,
@@ -108,19 +110,19 @@ export default function MyGardenScreen() {
           <IconRenderer name="Sprout" size={18} color={theme.primary} />
           <Text style={[styles.toolbarText, { color: theme.text }]}>
             {selectedTool === '__erase__'
-              ? 'Active Tool: Plot Eraser (tap any tile above to clear)'
+              ? 'Active Tool: Plot Eraser (tap any raised soil bed to clear)'
               : selectedTool
               ? `Active Brush: ${
-                  gardenItems.find((g) => g.id === selectedTool)?.name || 'Clover Patch'
+                  gardenItems.find((g) => g.id === selectedTool)?.name || 'Sprouting Seed'
                 }`
-              : 'Select an unlocked plant below to decorate your 5×5 island'}
+              : 'Select an unlocked plant below and tap any raised soil bed'}
           </Text>
         </View>
 
         <View style={styles.toolbarBtns}>
-          <Pressable
-            accessibilityRole="button"
+          <AnimatedPressable
             accessibilityLabel="Eraser tool"
+            wiggle
             onPress={() =>
               setSelectedTool((cur) => (cur === '__erase__' ? null : '__erase__'))
             }
@@ -150,11 +152,11 @@ export default function MyGardenScreen() {
             >
               Eraser
             </Text>
-          </Pressable>
+          </AnimatedPressable>
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Reset island layout"
+          <AnimatedPressable
+            accessibilityLabel="Reset island soil beds"
+            spin
             onPress={clearGardenGrid}
             style={[
               styles.toolChip,
@@ -166,9 +168,9 @@ export default function MyGardenScreen() {
           >
             <IconRenderer name="RotateCcw" size={15} color={theme.textSecondary} />
             <Text style={[styles.toolChipText, { color: theme.textSecondary }]}>
-              Clear ({totalPlaced}/{GARDEN_GRID_SIZE * GARDEN_GRID_SIZE})
+              Clear ({totalPlaced}/{HERO_PLOT_TOTAL})
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
       </View>
 
@@ -176,7 +178,7 @@ export default function MyGardenScreen() {
       <View style={{ marginTop: 24 }}>
         <SectionHeader
           title="Botanical & Decoration Catalog"
-          subtitle="Complete habits and level up to unlock seeds, flowers, woodland trees, lanterns, and ponds"
+          subtitle="Tap any unlocked plant, flower, tree, or stone lantern to plant it onto your 3D floating sky island"
           theme={theme}
         />
 
@@ -191,10 +193,10 @@ export default function MyGardenScreen() {
           ].map((t) => {
             const active = filterTab === t.id;
             return (
-              <Pressable
+              <AnimatedPressable
                 key={t.id}
-                accessibilityRole="button"
                 accessibilityLabel={t.label}
+                wiggle
                 onPress={() => setFilterTab(t.id)}
                 style={[
                   styles.filterTab,
@@ -212,7 +214,7 @@ export default function MyGardenScreen() {
                 >
                   {t.label}
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             );
           })}
         </View>
@@ -244,7 +246,7 @@ export default function MyGardenScreen() {
 const styles = StyleSheet.create({
   toolbar: {
     marginTop: 12,
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
     paddingHorizontal: 16,
     paddingVertical: 12,
@@ -273,7 +275,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: 13,
     paddingVertical: 8,
     borderRadius: 12,
     borderWidth: 1,
