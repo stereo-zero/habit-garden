@@ -26,7 +26,7 @@ export function buildCozySkyIsland(THREE, container, initialConfig, onPlotClick)
     return { destroy() {}, update() {}, triggerSparkle() {} };
   }
 
-  renderer.setSize(width, height);
+  renderer.setSize(width, height, false);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1256,16 +1256,19 @@ export function buildCozySkyIsland(THREE, container, initialConfig, onPlotClick)
   islandGroup.add(meadowLantern);
 
   // Camera Orbit State (zoomed to frame the ENTIRE floating cliff, waterfall, oak top & clouds!)
+  const defaultDist = config.compact ? 15.2 : 14.8;
   const camState = {
     azimuth: 0.12,
     polar: 1.0,
-    distance: config.compact ? 15.2 : 14.8,
+    distance: defaultDist,
     targetY: -0.15,
     dragging: false,
     moved: false,
     lastX: 0,
     lastY: 0,
+    pinchDist: 0,
   };
+  const activePointers = new Map();
 
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
@@ -1279,7 +1282,19 @@ export function buildCozySkyIsland(THREE, container, initialConfig, onPlotClick)
     return hits.length > 0 ? hits[0].object.userData : null;
   }
 
+  function getPinchDistance() {
+    const pts = Array.from(activePointers.values());
+    if (pts.length < 2) return 0;
+    return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+  }
+
   function onPointerDown(e) {
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.size === 2) {
+      camState.pinchDist = getPinchDistance();
+      camState.moved = true;
+      return;
+    }
     camState.dragging = true;
     camState.moved = false;
     camState.lastX = e.clientX;
@@ -1288,12 +1303,26 @@ export function buildCozySkyIsland(THREE, container, initialConfig, onPlotClick)
   }
 
   function onPointerMove(e) {
+    if (activePointers.has(e.pointerId)) {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    // Smooth 2-finger pinch-to-zoom on Android & touchscreens!
+    if (activePointers.size >= 2) {
+      const dist = getPinchDistance();
+      if (camState.pinchDist > 0 && dist > 0) {
+        const delta = camState.pinchDist - dist;
+        camState.distance = Math.max(8.0, Math.min(20.0, camState.distance + delta * 0.032));
+      }
+      camState.pinchDist = dist;
+      camState.moved = true;
+      return;
+    }
     if (camState.dragging) {
       const dx = e.clientX - camState.lastX;
       const dy = e.clientY - camState.lastY;
       if (Math.abs(dx) + Math.abs(dy) > 5) camState.moved = true;
-      camState.azimuth -= dx * 0.007;
-      camState.polar = Math.max(0.58, Math.min(1.26, camState.polar - dy * 0.005));
+      camState.azimuth -= dx * 0.0075;
+      camState.polar = Math.max(0.45, Math.min(1.32, camState.polar - dy * 0.0055));
       camState.lastX = e.clientX;
       camState.lastY = e.clientY;
       hoverOutline.visible = false;
@@ -1312,6 +1341,10 @@ export function buildCozySkyIsland(THREE, container, initialConfig, onPlotClick)
   }
 
   function onPointerUp(e) {
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) {
+      camState.pinchDist = 0;
+    }
     const clicked = camState.dragging && !camState.moved;
     camState.dragging = false;
     renderer.domElement.style.cursor = 'grab';
@@ -1328,6 +1361,8 @@ export function buildCozySkyIsland(THREE, container, initialConfig, onPlotClick)
         }
         triggerSparkleAt(hit.key);
         if (onPlotClick) onPlotClick(hit.row, hit.col, hit.key);
+      } else if (config.onIslandTap && onPlotClick) {
+        onPlotClick(-1, -1, '__island__');
       }
     }
   }
@@ -1345,14 +1380,15 @@ export function buildCozySkyIsland(THREE, container, initialConfig, onPlotClick)
   dom.addEventListener('pointerdown', onPointerDown);
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerUp);
   dom.addEventListener('wheel', onWheel, { passive: false });
 
   function onResize() {
-    const nw = container.clientWidth || 680;
-    const nh = container.clientHeight || 430;
+    const nw = container.clientWidth || 360;
+    const nh = container.clientHeight || 380;
     camera.aspect = nw / nh;
     camera.updateProjectionMatrix();
-    renderer.setSize(nw, nh);
+    renderer.setSize(nw, nh, false);
   }
   window.addEventListener('resize', onResize);
 
@@ -1470,11 +1506,23 @@ export function buildCozySkyIsland(THREE, container, initialConfig, onPlotClick)
     triggerSparkle(key) {
       triggerSparkleAt(key || config.highlightedKey || '1,1');
     },
+    zoomBy(delta) {
+      camState.distance = Math.max(8.0, Math.min(20.0, camState.distance + delta));
+    },
+    resetCamera() {
+      camState.azimuth = 0.12;
+      camState.polar = 1.0;
+      camState.distance = defaultDist;
+    },
+    resize() {
+      onResize();
+    },
     destroy() {
       cancelAnimationFrame(animId);
       dom.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
       dom.removeEventListener('wheel', onWheel);
       window.removeEventListener('resize', onResize);
       renderer.dispose();
