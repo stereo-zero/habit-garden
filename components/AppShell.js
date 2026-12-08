@@ -271,6 +271,8 @@ const styles = StyleSheet.create({
   },
   mainCol: {
     flex: 1,
+    width: '100%',
+    overflow: 'hidden',
     position: 'relative',
   },
   topBar: {

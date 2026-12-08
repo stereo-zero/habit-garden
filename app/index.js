@@ -1,6 +1,7 @@
 // Screen 1: Home / Sky Island Sanctuary
-// Panoramic Cozy 3D Floating Sky Island Hero with Floating HUD Widgets (Anfas 🌿, Progress, Streak, Coins),
-// Interactive Daily Widgets (Hydration Dew, Garden Vibe, Focus Timer), and Today's Habits Checklist.
+// Desktop (>= 760px): Panoramic 3D Floating Sky Island with floating corner HUD widgets
+// Mobile / Android (< 760px): Organized Top Profile Card + Unobstructed 3D Sky Island + 2-Col Bento Stats
+// Tapping the 3D Garden opens Full-Screen 3D View & Edit with soothing BGM, birds & waterfall sounds!
 import React, { useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -8,7 +9,10 @@ import AnimatedPressable from '../components/AnimatedPressable';
 import AppShell from '../components/AppShell';
 import DailyWidgetsRow from '../components/DailyWidgetsRow';
 import Garden3DScene from '../components/Garden3DScene';
-import GardenHudWidgets from '../components/GardenHudWidgets';
+import GardenHudWidgets, {
+  MobileBentoStatsRow,
+  MobileTopProfileBar,
+} from '../components/GardenHudWidgets';
 import GardenItemVisual from '../components/GardenItemVisual';
 import HabitCard from '../components/HabitCard';
 import HabitFormModal from '../components/HabitFormModal';
@@ -19,7 +23,8 @@ import { useGarden } from '../features/GardenContext';
 
 export default function HomeScreen() {
   const { width } = useWindowDimensions();
-  const isWide = width >= 880;
+  const isDesktopHud = width >= 760;
+  const isTwoColLower = width >= 880;
   const router = useRouter();
   const scrollRef = useRef(null);
 
@@ -35,7 +40,6 @@ export default function HomeScreen() {
     sparkleSignal,
     addHabit,
     toggleHabitCompletion,
-    waterGardenSparkle,
     loadDemoGarden,
   } = useGarden();
 
@@ -55,36 +59,52 @@ export default function HomeScreen() {
     analytics.todaysHabits.length > 0 &&
     analytics.todaysCompletedCount === analytics.todaysHabits.length;
 
-  const heroHeight = width >= 960 ? 510 : width >= 640 ? 455 : 415;
+  const heroHeight = width >= 960 ? 505 : isDesktopHud ? 460 : 330;
+
+  const openFullGardenView = () => {
+    router.push('/garden?full=1');
+  };
 
   const scrollToHabits = () => {
     if (scrollRef.current && scrollRef.current.scrollTo) {
-      scrollRef.current.scrollTo({ y: heroHeight + 40, animated: true });
+      scrollRef.current.scrollTo({ y: heroHeight + 160, animated: true });
     }
   };
 
   return (
     <AppShell hideHeader scrollRef={scrollRef}>
-      {/* PANORAMIC COZY 3D FLOATING SKY ISLAND HERO + FLOATING GAME HUD WIDGETS */}
+      {/* MOBILE ORGANIZED PROFILE & COINS HEADER (Portrait Android & Mobile Web) */}
+      {!isDesktopHud && <MobileTopProfileBar />}
+
+      {/* PANORAMIC COZY 3D FLOATING SKY ISLAND (Tap anywhere on island -> Full 3D View & Edit!) */}
       <Garden3DScene
         gardenGrid={gardenGrid}
         lighting={user.gardenLighting || 'day'}
         reducedMotion={user.reducedMotion}
         sparkleSignal={sparkleSignal}
-        onTilePress={() => waterGardenSparkle()}
+        onTilePress={openFullGardenView}
+        onIslandTap={openFullGardenView}
+        homeTapBanner
         height={heroHeight}
+        compact={!isDesktopHud}
         theme={theme}
         hudOverlay={
-          <GardenHudWidgets
-            onPressProgress={scrollToHabits}
-            activePlantId={gardenGrid?.['1,1'] || 'starter_seed'}
-          />
+          isDesktopHud ? (
+            <GardenHudWidgets
+              onPressProgress={scrollToHabits}
+              onOpenFullGarden={openFullGardenView}
+              activePlantId={gardenGrid?.['1,1'] || 'starter_seed'}
+            />
+          ) : null
         }
       />
 
-      {/* Quick Action Bar right beneath the 3D Sky Island */}
+      {/* MOBILE ORGANIZED 2-COLUMN BENTO STATS ROW (Today's Progress + Current Streak) */}
+      {!isDesktopHud && <MobileBentoStatsRow onPressProgress={scrollToHabits} />}
+
+      {/* Quick Action Bar */}
       <View style={styles.quickActionsBar}>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 200 }}>
           <Text style={[styles.supportiveLine, { color: theme.textSecondary }]}>
             ✨ {streakInfo.supportiveMessage}
           </Text>
@@ -92,7 +112,7 @@ export default function HomeScreen() {
         <View style={styles.quickBtns}>
           {activeHabits.length === 0 && (
             <PrimaryButton
-              label="✨ Load 3D Demo Garden"
+              label="✨ Load 3D Demo"
               variant="gold"
               size="sm"
               onPress={loadDemoGarden}
@@ -100,11 +120,11 @@ export default function HomeScreen() {
             />
           )}
           <PrimaryButton
-            label="Customize Island"
+            label="Full 3D Garden"
             icon="Trees"
             variant="secondary"
             size="sm"
-            onPress={() => router.push('/garden')}
+            onPress={openFullGardenView}
             theme={theme}
           />
           <PrimaryButton
@@ -121,7 +141,7 @@ export default function HomeScreen() {
       <DailyWidgetsRow />
 
       {/* TODAY'S HABITS + NEXT UNLOCK REWARD */}
-      <View style={[styles.lowerGrid, isWide && styles.lowerGridWide]}>
+      <View style={[styles.lowerGrid, isTwoColLower && styles.lowerGridWide]}>
         <View style={{ flex: 1 }}>
           <SectionHeader
             title="Today's Garden Routines"
@@ -163,7 +183,7 @@ export default function HomeScreen() {
               }
               message={
                 activeHabits.length === 0
-                  ? 'Plant a daily routine like "Read 15 pages" or tap "Load 3D Demo Garden" to fill your sky island with sunflowers, lanterns, and 28 days of streaks!'
+                  ? 'Plant a daily routine like "Read 15 pages" or tap "Load 3D Demo" to fill your sky island with sunflowers, lanterns, and 28 days of streaks!'
                   : 'Enjoy your peaceful rest day, or plant a new daily habit anytime.'
               }
               theme={theme}
@@ -196,9 +216,8 @@ export default function HomeScreen() {
           )}
         </View>
 
-        {/* Side Next Botanical Reward Card */}
         {nextLockedItem && (
-          <View style={isWide ? { width: 320 } : { width: '100%' }}>
+          <View style={isTwoColLower ? { width: 320 } : { width: '100%' }}>
             <SectionHeader
               title="Next Botanical Unlock"
               subtitle="Keep checking off habits to bloom"

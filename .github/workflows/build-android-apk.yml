@@ -60,16 +60,20 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1024m"
 
-      - name: Publish Habit-Garden-v1.0.0.apk to GitHub Releases
+      - name: Publish Habit-Garden-v1.1.0.apk to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          cp android/app/build/outputs/apk/release/app-release.apk Habit-Garden-v1.1.0.apk
           cp android/app/build/outputs/apk/release/app-release.apk Habit-Garden-v1.0.0.apk
-          ls -lh Habit-Garden-v1.0.0.apk
-          if gh release view v1.0.0 >/dev/null 2>&1; then
-            gh release upload v1.0.0 Habit-Garden-v1.0.0.apk --clobber
+          ls -lh Habit-Garden-v1.1.0.apk
+          if gh release view v1.1.0 >/dev/null 2>&1; then
+            gh release upload v1.1.0 Habit-Garden-v1.1.0.apk --clobber
           else
-            gh release create v1.0.0 Habit-Garden-v1.0.0.apk \
-              --title "Habit Garden v1.0.0 (Android APK)" \
-              --notes "Standalone installable Android APK for **Habit Garden**. Download \`Habit-Garden-v1.0.0.apk\` directly on any Android phone to install and run offline without Expo Go."
+            gh release create v1.1.0 Habit-Garden-v1.1.0.apk \
+              --title "Habit Garden v1.1.0 (Android APK — 3D Sky Island, Full View & Nature Audio)" \
+              --notes "Upgraded standalone Android APK for **Habit Garden v1.1.0**: fixes Hermes offline 3D WebView rendering, adds 4-second blooming flower-pot splash screen, organized mobile portrait layout, Full-Screen 3D Garden Explorer & Editor, pinch-to-zoom, and soothing ambient BGM + nature birds + waterfall soundscape."
+          fi
+          if gh release view v1.0.0 >/dev/null 2>&1; then
+            gh release upload v1.0.0 Habit-Garden-v1.0.0.apk --clobber || true
           fi

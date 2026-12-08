@@ -1,9 +1,10 @@
-// Floating Cozy Game HUD Widgets (overlaid on the 3D Sky Island Stage)
-// Matches the warm frosted-cream floating cards:
-// Top-Left: 3D Gardener Profile Card ("Good Morning! Anfas 🌿 Level N XP"), Today's Progress, Current Streak
-// Top-Right: Sun Coins Pill ("120 +"), Spinning Settings Gear, and "Your Garden — A greener you!" card
+// Adaptive Cozy Game HUD Widgets for Desktop (Floating Corner Overlays) & Mobile (Clean Bento Cards)
+// Fixes every Android portrait layout issue:
+// - Explicit absolute positioning on Desktop corner stacks (never pushes down!)
+// - Dedicated full-width MobileTopProfileBar + 2-col MobileBentoStatsRow on phones (zero text truncation,
+//   zero progress-bar overflow, and 100% unobstructed 3D Floating Sky Island view!)
 import React from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useGarden } from '../features/GardenContext';
 import { getGreeting } from '../utils/dateHelpers';
@@ -17,28 +18,225 @@ import {
 import GardenItemVisual from './GardenItemVisual';
 import IconRenderer from './IconRenderer';
 
+export function MobileTopProfileBar() {
+  const router = useRouter();
+  const {
+    user,
+    theme,
+    levelInfo,
+    claimSunshineCoins,
+    updateUserPreferences,
+  } = useGarden();
+
+  const cycleLighting = () => {
+    const order = ['day', 'sunset', 'night'];
+    const cur = user.gardenLighting || 'day';
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    updateUserPreferences({ gardenLighting: next });
+  };
+
+  return (
+    <View
+      style={[
+        styles.mobileProfileCard,
+        {
+          backgroundColor: theme.bgElevated,
+          borderColor: theme.border,
+        },
+      ]}
+    >
+      <View style={styles.mobileTopRow}>
+        <AnimatedPressable
+          accessibilityLabel="Gardener Profile"
+          wiggle
+          onPress={() => router.push('/achievements')}
+          containerStyle={{ flex: 1 }}
+          style={styles.mobileIdentityRow}
+        >
+          <GardenerAvatar size={46} />
+          <View style={{ flex: 1 }}>
+            <Text
+              style={[styles.greetingText, { color: theme.textSecondary }]}
+              numberOfLines={1}
+            >
+              {getGreeting()}!
+            </Text>
+            <Text
+              style={[styles.mobileNameText, { color: theme.text }]}
+              numberOfLines={1}
+            >
+              {user.displayName || 'Anfas'} 🌿
+            </Text>
+          </View>
+        </AnimatedPressable>
+
+        <View style={styles.mobileActionsRow}>
+          <AnimatedPressable
+            accessibilityLabel={`Sun Coins: ${user.coins ?? 120}`}
+            wiggle
+            onPress={claimSunshineCoins}
+            style={[
+              styles.mobileCoinPill,
+              { backgroundColor: theme.bgSubtle, borderColor: theme.border },
+            ]}
+          >
+            <Coin3DIcon size={19} />
+            <Text style={[styles.mobileCoinVal, { color: theme.text }]}>
+              {user.coins ?? 120}
+            </Text>
+            <View style={styles.plusCircle}>
+              <IconRenderer name="Plus" size={12} color={theme.text} strokeWidth={2.8} />
+            </View>
+          </AnimatedPressable>
+
+          <AnimatedPressable
+            accessibilityLabel="Switch garden sky lighting"
+            spin
+            onPress={cycleLighting}
+            style={[
+              styles.mobileOrb,
+              { backgroundColor: theme.bgSubtle, borderColor: theme.border },
+            ]}
+          >
+            <Text style={{ fontSize: 15 }}>
+              {user.gardenLighting === 'night'
+                ? '🌙'
+                : user.gardenLighting === 'sunset'
+                ? '🌅'
+                : '☀️'}
+            </Text>
+          </AnimatedPressable>
+
+          <AnimatedPressable
+            accessibilityLabel="Open Settings"
+            spin
+            onPress={() => router.push('/settings')}
+            style={[
+              styles.mobileOrb,
+              { backgroundColor: theme.bgSubtle, borderColor: theme.border },
+            ]}
+          >
+            <IconRenderer name="Settings" size={17} color={theme.text} />
+          </AnimatedPressable>
+        </View>
+      </View>
+
+      <View style={styles.mobileXpRow}>
+        <Text style={[styles.mobileLvlText, { color: theme.primary }]}>
+          Level {levelInfo.level} · {levelInfo.title}
+        </Text>
+        <Text style={[styles.mobileXpText, { color: theme.textSecondary }]}>
+          {levelInfo.totalXP} / {levelInfo.nextLevelMinXP} XP
+        </Text>
+      </View>
+      <View style={[styles.xpTrack, { backgroundColor: theme.bgSubtle }]}>
+        <View
+          style={[
+            styles.xpFill,
+            { width: `${Math.max(8, levelInfo.progressPercent)}%` },
+          ]}
+        />
+      </View>
+    </View>
+  );
+}
+
+export function MobileBentoStatsRow({ onPressProgress }) {
+  const router = useRouter();
+  const { theme, streakInfo, analytics } = useGarden();
+  const doneCount = analytics.todaysCompletedCount;
+  const totalToday = analytics.todaysHabits.length;
+
+  return (
+    <View style={styles.mobileBentoRow}>
+      <AnimatedPressable
+        accessibilityLabel="Today's Progress"
+        wiggle
+        onPress={onPressProgress || (() => router.push('/habits'))}
+        containerStyle={{ flex: 1 }}
+        style={[
+          styles.mobileBentoCard,
+          { backgroundColor: theme.bgElevated, borderColor: theme.border },
+        ]}
+      >
+        <View style={styles.bentoTop}>
+          <Sprout3DIcon size={26} />
+          <View style={{ flex: 1 }}>
+            <Text
+              style={[styles.widgetCaption, { color: theme.textSecondary }]}
+              numberOfLines={1}
+            >
+              Today's Progress
+            </Text>
+            <Text style={[styles.widgetBigVal, { color: theme.text }]}>
+              {doneCount} / {totalToday}
+            </Text>
+          </View>
+        </View>
+        <View style={[styles.bentoTrack, { backgroundColor: theme.bgSubtle }]}>
+          <View
+            style={[
+              styles.xpFill,
+              { width: `${Math.min(100, analytics.todaysPercent)}%` },
+            ]}
+          />
+        </View>
+      </AnimatedPressable>
+
+      <AnimatedPressable
+        accessibilityLabel="Current Streak"
+        wiggle
+        onPress={() => router.push('/statistics')}
+        containerStyle={{ flex: 1 }}
+        style={[
+          styles.mobileBentoCard,
+          { backgroundColor: theme.bgElevated, borderColor: theme.border },
+        ]}
+      >
+        <View style={styles.bentoTop}>
+          <Flame3DIcon size={26} />
+          <View style={{ flex: 1 }}>
+            <Text
+              style={[styles.widgetCaption, { color: theme.textSecondary }]}
+              numberOfLines={1}
+            >
+              Current Streak
+            </Text>
+            <Text style={[styles.widgetBigVal, { color: theme.text }]}>
+              {streakInfo.currentStreak}{' '}
+              {streakInfo.currentStreak === 1 ? 'Day' : 'Days'}
+            </Text>
+          </View>
+        </View>
+        <Text
+          style={[styles.bentoSubHint, { color: theme.textMuted }]}
+          numberOfLines={1}
+        >
+          Best: {streakInfo.longestStreak} days
+        </Text>
+      </AnimatedPressable>
+    </View>
+  );
+}
+
 export default function GardenHudWidgets({
   onPressProgress,
-  showYourGardenCard = true,
+  onOpenFullGarden,
   activePlantId = 'starter_seed',
 }) {
-  const { width } = useWindowDimensions();
-  const isCompactPhone = width < 640;
   const router = useRouter();
-
   const {
     user,
     levelInfo,
     streakInfo,
     analytics,
     claimSunshineCoins,
-    waterGardenSparkle,
     updateUserPreferences,
   } = useGarden();
 
   const isDark = user.theme === 'dark';
-  const cardBg = isDark ? 'rgba(22, 38, 29, 0.90)' : 'rgba(252, 249, 241, 0.93)';
-  const cardBorder = isDark ? 'rgba(143, 175, 145, 0.28)' : 'rgba(255, 255, 255, 0.88)';
+  const cardBg = isDark ? 'rgba(22, 38, 29, 0.91)' : 'rgba(252, 249, 241, 0.94)';
+  const cardBorder = isDark ? 'rgba(143, 175, 145, 0.28)' : 'rgba(255, 255, 255, 0.90)';
   const primaryText = isDark ? '#F2F8F3' : '#233D2C';
   const subText = isDark ? '#A9C2AE' : '#5E7464';
   const trackBg = isDark ? 'rgba(255,255,255,0.14)' : '#E2E6DC';
@@ -54,229 +252,292 @@ export default function GardenHudWidgets({
   };
 
   return (
-    <View style={styles.hudContainer} pointerEvents="box-none">
-      {/* TOP ROW: Left Profile Stack + Right Coins/Settings/Your Garden Stack */}
-      <View style={styles.topRow} pointerEvents="box-none">
-        {/* LEFT FLOATING WIDGET STACK */}
-        <View style={[styles.leftStack, isCompactPhone && { maxWidth: 196 }]} pointerEvents="box-none">
-          {/* 1. Gardener Profile Card */}
-          <AnimatedPressable
-            accessibilityLabel="Gardener Profile Card"
-            wiggle
-            onPress={() => router.push('/achievements')}
-            style={[
-              styles.profileCard,
-              {
-                backgroundColor: cardBg,
-                borderColor: cardBorder,
-                padding: isCompactPhone ? 10 : 13,
-              },
-            ]}
-          >
-            <View style={styles.profileRow}>
-              <GardenerAvatar size={isCompactPhone ? 44 : 56} />
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.greetingText, { color: subText }]} numberOfLines={1}>
-                  {getGreeting()}!
-                </Text>
-                <Text
-                  style={[
-                    styles.nameText,
-                    { color: primaryText, fontSize: isCompactPhone ? 16 : 19 },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {user.displayName || 'Anfas'} 🌿
-                </Text>
-                <Text style={[styles.levelLabel, { color: primaryText }]}>
-                  Level {levelInfo.level}
-                </Text>
-              </View>
+    <>
+      {/* EXPLICIT TOP-LEFT FLOATING STACK (Never drops to bottom!) */}
+      <View style={styles.leftAnchor} pointerEvents="box-none">
+        <AnimatedPressable
+          accessibilityLabel="Gardener Profile Card"
+          wiggle
+          onPress={() => router.push('/achievements')}
+          style={[
+            styles.profileCard,
+            { backgroundColor: cardBg, borderColor: cardBorder },
+          ]}
+        >
+          <View style={styles.profileRow}>
+            <GardenerAvatar size={54} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.greetingText, { color: subText }]} numberOfLines={1}>
+                {getGreeting()}!
+              </Text>
+              <Text style={[styles.nameText, { color: primaryText }]} numberOfLines={1}>
+                {user.displayName || 'Anfas'} 🌿
+              </Text>
+              <Text style={[styles.levelLabel, { color: primaryText }]}>
+                Level {levelInfo.level}
+              </Text>
             </View>
+          </View>
 
-            <View style={[styles.xpTrack, { backgroundColor: trackBg }]}>
+          <View style={[styles.xpTrack, { backgroundColor: trackBg }]}>
+            <View
+              style={[
+                styles.xpFill,
+                { width: `${Math.max(8, levelInfo.progressPercent)}%` },
+              ]}
+            />
+          </View>
+          <Text style={[styles.xpReadout, { color: subText }]}>
+            {levelInfo.totalXP} / {levelInfo.nextLevelMinXP} XP
+          </Text>
+        </AnimatedPressable>
+
+        <AnimatedPressable
+          accessibilityLabel="Today's Habit Progress Widget"
+          wiggle
+          onPress={onPressProgress || (() => router.push('/habits'))}
+          style={[
+            styles.statPillCard,
+            { backgroundColor: cardBg, borderColor: cardBorder },
+          ]}
+        >
+          <Sprout3DIcon size={28} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.widgetCaption, { color: subText }]}>
+              Today's Progress
+            </Text>
+            <Text style={[styles.widgetBigVal, { color: primaryText }]}>
+              {doneCount} / {totalToday}
+            </Text>
+            <View style={[styles.bentoTrack, { backgroundColor: trackBg }]}>
               <View
                 style={[
                   styles.xpFill,
-                  { width: `${Math.max(8, levelInfo.progressPercent)}%` },
+                  { width: `${Math.min(100, analytics.todaysPercent)}%` },
                 ]}
               />
             </View>
-            <Text style={[styles.xpReadout, { color: subText }]}>
-              {levelInfo.totalXP} / {levelInfo.nextLevelMinXP} XP
+          </View>
+        </AnimatedPressable>
+
+        <AnimatedPressable
+          accessibilityLabel="Current Streak Widget"
+          wiggle
+          onPress={() => router.push('/statistics')}
+          style={[
+            styles.statPillCard,
+            { backgroundColor: cardBg, borderColor: cardBorder },
+          ]}
+        >
+          <Flame3DIcon size={28} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.widgetCaption, { color: subText }]}>
+              Current Streak
+            </Text>
+            <Text style={[styles.widgetBigVal, { color: primaryText }]}>
+              {streakInfo.currentStreak}{' '}
+              {streakInfo.currentStreak === 1 ? 'Day' : 'Days'}
+            </Text>
+          </View>
+        </AnimatedPressable>
+      </View>
+
+      {/* EXPLICIT TOP-RIGHT FLOATING STACK */}
+      <View style={styles.rightAnchor} pointerEvents="box-none">
+        <View style={styles.topRightBar} pointerEvents="box-none">
+          <AnimatedPressable
+            accessibilityLabel={`Sun Coins: ${user.coins || 120}. Tap to claim daily sunshine bonus`}
+            wiggle
+            onPress={claimSunshineCoins}
+            style={[
+              styles.coinPill,
+              { backgroundColor: cardBg, borderColor: cardBorder },
+            ]}
+          >
+            <Coin3DIcon size={22} />
+            <Text style={[styles.coinVal, { color: primaryText }]}>
+              {user.coins ?? 120}
+            </Text>
+            <View style={styles.plusCircle}>
+              <IconRenderer name="Plus" size={13} color="#4E6455" strokeWidth={2.8} />
+            </View>
+          </AnimatedPressable>
+
+          <AnimatedPressable
+            accessibilityLabel="Switch sky island time of day"
+            spin
+            onPress={cycleLighting}
+            style={[
+              styles.iconOrb,
+              { backgroundColor: cardBg, borderColor: cardBorder },
+            ]}
+          >
+            <Text style={{ fontSize: 16 }}>
+              {user.gardenLighting === 'night'
+                ? '🌙'
+                : user.gardenLighting === 'sunset'
+                ? '🌅'
+                : '☀️'}
             </Text>
           </AnimatedPressable>
 
-          {/* 2. Today's Progress Widget Pill */}
           <AnimatedPressable
-            accessibilityLabel="Today's Habit Progress Widget"
-            wiggle
-            onPress={onPressProgress || (() => router.push('/habits'))}
+            accessibilityLabel="Open Settings"
+            spin
+            onPress={() => router.push('/settings')}
             style={[
-              styles.statPillCard,
-              {
-                backgroundColor: cardBg,
-                borderColor: cardBorder,
-                paddingVertical: isCompactPhone ? 8 : 10,
-                paddingHorizontal: isCompactPhone ? 10 : 13,
-              },
+              styles.iconOrb,
+              { backgroundColor: cardBg, borderColor: cardBorder },
             ]}
           >
-            <Sprout3DIcon size={isCompactPhone ? 24 : 28} />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.widgetCaption, { color: subText }]}>
-                Today's Progress
-              </Text>
-              <Text style={[styles.widgetBigVal, { color: primaryText }]}>
-                {doneCount} / {totalToday}
-              </Text>
-              <View style={[styles.miniTrack, { backgroundColor: trackBg }]}>
-                <View
-                  style={[
-                    styles.xpFill,
-                    { width: `${analytics.todaysPercent}%` },
-                  ]}
-                />
-              </View>
-            </View>
-          </AnimatedPressable>
-
-          {/* 3. Current Streak Widget Pill */}
-          <AnimatedPressable
-            accessibilityLabel="Current Streak Widget"
-            wiggle
-            onPress={() => router.push('/statistics')}
-            style={[
-              styles.statPillCard,
-              {
-                backgroundColor: cardBg,
-                borderColor: cardBorder,
-                paddingVertical: isCompactPhone ? 8 : 10,
-                paddingHorizontal: isCompactPhone ? 10 : 13,
-              },
-            ]}
-          >
-            <Flame3DIcon size={isCompactPhone ? 24 : 28} />
-            <View>
-              <Text style={[styles.widgetCaption, { color: subText }]}>
-                Current Streak
-              </Text>
-              <Text style={[styles.widgetBigVal, { color: primaryText }]}>
-                {streakInfo.currentStreak}{' '}
-                {streakInfo.currentStreak === 1 ? 'Day' : 'Days'}
-              </Text>
-            </View>
+            <IconRenderer name="Settings" size={19} color={primaryText} />
           </AnimatedPressable>
         </View>
 
-        {/* RIGHT FLOATING WIDGET STACK */}
-        <View style={styles.rightStack} pointerEvents="box-none">
-          <View style={styles.topRightBar} pointerEvents="box-none">
-            {/* Sun Coins Pill ("🪙 120 +") */}
-            <AnimatedPressable
-              accessibilityLabel={`Sun Coins: ${user.coins || 120}. Tap to claim daily sunshine bonus`}
-              wiggle
-              onPress={claimSunshineCoins}
-              style={[
-                styles.coinPill,
-                { backgroundColor: cardBg, borderColor: cardBorder },
-              ]}
-            >
-              <Coin3DIcon size={22} />
-              <Text style={[styles.coinVal, { color: primaryText }]}>
-                {user.coins ?? 120}
-              </Text>
-              <View style={styles.plusCircle}>
-                <IconRenderer name="Plus" size={13} color="#4E6455" strokeWidth={2.8} />
-              </View>
-            </AnimatedPressable>
-
-            {/* Sky Ambiance Cycle Button (Day / Sunset / Night) */}
-            <AnimatedPressable
-              accessibilityLabel="Switch sky island time of day"
-              spin
-              onPress={cycleLighting}
-              style={[
-                styles.iconOrb,
-                { backgroundColor: cardBg, borderColor: cardBorder },
-              ]}
-            >
-              <Text style={{ fontSize: 16 }}>
-                {user.gardenLighting === 'night'
-                  ? '🌙'
-                  : user.gardenLighting === 'sunset'
-                  ? '🌅'
-                  : '☀️'}
-              </Text>
-            </AnimatedPressable>
-
-            {/* Spinning Settings Gear Button */}
-            <AnimatedPressable
-              accessibilityLabel="Open Settings"
-              spin
-              onPress={() => router.push('/settings')}
-              style={[
-                styles.iconOrb,
-                { backgroundColor: cardBg, borderColor: cardBorder },
-              ]}
-            >
-              <IconRenderer name="Settings" size={19} color={primaryText} />
-            </AnimatedPressable>
+        <AnimatedPressable
+          accessibilityLabel="Open Full 3D Sky Garden Editor with Nature Sounds"
+          wiggle
+          onPress={onOpenFullGarden || (() => router.push('/garden?full=1'))}
+          style={[
+            styles.yourGardenCard,
+            { backgroundColor: cardBg, borderColor: cardBorder },
+          ]}
+        >
+          <View style={styles.ygHeader}>
+            <Sprout3DIcon size={18} />
+            <Text style={[styles.ygTitle, { color: primaryText }]}>
+              Your Garden
+            </Text>
           </View>
-
-          {/* "Your Garden — A greener you!" Floating Mini-Card (Desktop & Tablet) */}
-          {showYourGardenCard && !isCompactPhone && (
-            <AnimatedPressable
-              accessibilityLabel="Your Garden quick sparkle and customize widget"
-              wiggle
-              onPress={waterGardenSparkle}
-              style={[
-                styles.yourGardenCard,
-                { backgroundColor: cardBg, borderColor: cardBorder },
-              ]}
-            >
-              <View style={styles.ygHeader}>
-                <Sprout3DIcon size={18} />
-                <Text style={[styles.ygTitle, { color: primaryText }]}>
-                  Your Garden
-                </Text>
-              </View>
-              <Text style={[styles.ygSub, { color: subText }]}>
-                A greener you!
-              </Text>
-              <View style={styles.ygPreviewWrap}>
-                <GardenItemVisual itemId={activePlantId || 'starter_seed'} size={54} />
-              </View>
-              <Text style={[styles.ygTapHint, { color: '#4B9B48' }]}>
-                ✨ Tap to nourish
-              </Text>
-            </AnimatedPressable>
-          )}
-        </View>
+          <Text style={[styles.ygSub, { color: subText }]}>
+            A greener you!
+          </Text>
+          <View style={styles.ygPreviewWrap}>
+            <GardenItemVisual itemId={activePlantId || 'starter_seed'} size={54} />
+          </View>
+          <Text style={[styles.ygTapHint, { color: '#3F8F42' }]}>
+            ⛶ Full 3D & Sounds
+          </Text>
+        </AnimatedPressable>
       </View>
-    </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  hudContainer: {
-    ...StyleSheet.absoluteFillObject,
-    padding: 14,
-    justifyContent: 'space-between',
+  // Mobile Header & Bento Stats
+  mobileProfileCard: {
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 13,
+    marginBottom: 10,
   },
-  topRow: {
+  mobileTopRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    gap: 8,
+  },
+  mobileIdentityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 10,
   },
-  leftStack: {
+  mobileNameText: {
+    fontSize: 17.5,
+    fontWeight: '900',
+    letterSpacing: -0.3,
+  },
+  mobileActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  mobileCoinPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  mobileCoinVal: {
+    fontSize: 13.5,
+    fontWeight: '900',
+  },
+  mobileOrb: {
+    width: 35,
+    height: 35,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mobileXpRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 10,
+    marginBottom: 5,
+  },
+  mobileLvlText: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  mobileXpText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  mobileBentoRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 10,
+  },
+  mobileBentoCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 12,
+    justifyContent: 'space-between',
+  },
+  bentoTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 9,
-    maxWidth: 235,
+  },
+  bentoTrack: {
+    width: '100%',
+    height: 6,
+    borderRadius: 999,
+    overflow: 'hidden',
+    marginTop: 8,
+  },
+  bentoSubHint: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 7,
+  },
+
+  // Desktop Floating Corner Stacks
+  leftAnchor: {
+    position: 'absolute',
+    top: 14,
+    left: 14,
+    width: 224,
+    gap: 9,
+  },
+  rightAnchor: {
+    position: 'absolute',
+    top: 14,
+    right: 14,
+    alignItems: 'flex-end',
+    gap: 10,
   },
   profileCard: {
+    width: '100%',
     borderRadius: 22,
     borderWidth: 1.5,
+    padding: 13,
     shadowColor: '#132A1C',
     shadowOpacity: 0.14,
     shadowRadius: 14,
@@ -289,10 +550,11 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   greetingText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
   },
   nameText: {
+    fontSize: 18.5,
     fontWeight: '900',
     letterSpacing: -0.3,
     marginTop: 1,
@@ -303,10 +565,10 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   xpTrack: {
+    width: '100%',
     height: 7,
     borderRadius: 999,
     overflow: 'hidden',
-    marginTop: 9,
   },
   xpFill: {
     height: '100%',
@@ -320,8 +582,11 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   statPillCard: {
+    width: '100%',
     borderRadius: 19,
     borderWidth: 1.5,
+    paddingVertical: 10,
+    paddingHorizontal: 13,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -339,17 +604,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '900',
     marginTop: 1,
-  },
-  miniTrack: {
-    height: 5,
-    borderRadius: 999,
-    overflow: 'hidden',
-    marginTop: 5,
-    minWidth: 96,
-  },
-  rightStack: {
-    alignItems: 'flex-end',
-    gap: 10,
   },
   topRightBar: {
     flexDirection: 'row',
@@ -376,9 +630,9 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   plusCircle: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     backgroundColor: 'rgba(130, 155, 136, 0.22)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -397,7 +651,7 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   yourGardenCard: {
-    width: 146,
+    width: 150,
     borderRadius: 20,
     borderWidth: 1.5,
     padding: 12,
