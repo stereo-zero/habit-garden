@@ -1,10 +1,10 @@
-// Reusable HabitCard (Blueprint Section 6)
-// Displays habit icon, title, category, difficulty XP pill, schedule & accessible check-off control
+// Reusable HabitCard with Spring-Animated Icon & Check-Off Micro-Interactions
 import React from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { CATEGORY_META } from '../constants/theme';
 import { DIFFICULTIES } from '../constants/gameRules';
 import { describeSchedule } from '../utils/dateHelpers';
+import AnimatedPressable from './AnimatedPressable';
 import IconRenderer from './IconRenderer';
 
 export default function HabitCard({
@@ -34,8 +34,12 @@ export default function HabitCard({
       ]}
     >
       <View style={styles.mainRow}>
-        {/* Category-tinted Habit Icon */}
-        <View
+        {/* Tappable Spring-Bouncing Habit Icon */}
+        <AnimatedPressable
+          accessibilityLabel={`${habit.name} icon`}
+          wiggle
+          popScale={1.16}
+          onPress={() => !isArchived && onToggleComplete && onToggleComplete(habit.id)}
           style={[
             styles.iconBox,
             {
@@ -48,7 +52,7 @@ export default function HabitCard({
             size={22}
             color={theme.mode === 'dark' ? theme.primary : cat.color}
           />
-        </View>
+        </AnimatedPressable>
 
         {/* Title & Metadata Badges */}
         <View style={styles.infoCol}>
@@ -99,7 +103,7 @@ export default function HabitCard({
                   },
                 ]}
               >
-                {diff.label} · +{habit.xp || diff.xp} XP
+                +{habit.xp || diff.xp} XP · +15 🪙
               </Text>
             </View>
 
@@ -115,25 +119,22 @@ export default function HabitCard({
           </View>
         </View>
 
-        {/* Touch-friendly Check-off Button (>= 48x48 target) */}
+        {/* Spring-Animated Check-off Pill Button */}
         {!isArchived && onToggleComplete ? (
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="checkbox"
             accessibilityState={{ checked: completed }}
             accessibilityLabel={`${completed ? 'Completed' : 'Mark complete'}: ${habit.name}`}
+            scaleDown={0.88}
+            popScale={1.12}
+            wiggle
             onPress={() => onToggleComplete(habit.id)}
-            style={({ pressed, hovered }) => [
+            style={[
               styles.checkBtn,
               {
-                backgroundColor: completed
-                  ? theme.success
-                  : hovered || pressed
-                  ? theme.bgSoft
-                  : theme.bgSubtle,
+                backgroundColor: completed ? theme.success : theme.bgSubtle,
                 borderColor: completed ? theme.success : theme.borderStrong,
-                transform: [{ scale: pressed ? 0.94 : 1 }],
               },
-              Platform.OS === 'web' && { cursor: 'pointer' },
             ]}
           >
             {completed ? (
@@ -149,58 +150,48 @@ export default function HabitCard({
                 </Text>
               </View>
             )}
-          </Pressable>
+          </AnimatedPressable>
         ) : null}
       </View>
 
-      {/* Optional Manage Actions Row (used on My Habits screen) */}
       {showManageActions ? (
         <View style={[styles.manageBar, { borderTopColor: theme.border }]}>
           {onEdit ? (
-            <Pressable
-              accessibilityRole="button"
+            <AnimatedPressable
               accessibilityLabel={`Edit habit ${habit.name}`}
+              wiggle
               onPress={() => onEdit(habit)}
-              style={({ pressed, hovered }) => [
-                styles.manageBtn,
-                (pressed || hovered) && { backgroundColor: theme.bgSubtle },
-              ]}
+              style={styles.manageBtn}
             >
               <IconRenderer name="Edit3" size={15} color={theme.textSecondary} />
               <Text style={[styles.manageText, { color: theme.textSecondary }]}>Edit</Text>
-            </Pressable>
+            </AnimatedPressable>
           ) : null}
 
           {onArchive ? (
-            <Pressable
-              accessibilityRole="button"
+            <AnimatedPressable
               accessibilityLabel={`${isArchived ? 'Restore' : 'Archive'} habit ${habit.name}`}
+              wiggle
               onPress={() => onArchive(habit.id)}
-              style={({ pressed, hovered }) => [
-                styles.manageBtn,
-                (pressed || hovered) && { backgroundColor: theme.bgSubtle },
-              ]}
+              style={styles.manageBtn}
             >
               <IconRenderer name="Archive" size={15} color={theme.textSecondary} />
               <Text style={[styles.manageText, { color: theme.textSecondary }]}>
                 {isArchived ? 'Restore' : 'Archive'}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           ) : null}
 
           {onDelete ? (
-            <Pressable
-              accessibilityRole="button"
+            <AnimatedPressable
               accessibilityLabel={`Delete habit ${habit.name}`}
+              wiggle
               onPress={() => onDelete(habit)}
-              style={({ pressed, hovered }) => [
-                styles.manageBtn,
-                (pressed || hovered) && { backgroundColor: theme.dangerSoft },
-              ]}
+              style={styles.manageBtn}
             >
               <IconRenderer name="Trash2" size={15} color={theme.danger} />
               <Text style={[styles.manageText, { color: theme.danger }]}>Delete</Text>
-            </Pressable>
+            </AnimatedPressable>
           ) : null}
         </View>
       ) : null}
@@ -210,7 +201,7 @@ export default function HabitCard({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 18,
+    borderRadius: 20,
     borderWidth: 1,
     padding: 14,
     marginBottom: 10,
@@ -223,7 +214,7 @@ const styles = StyleSheet.create({
   iconBox: {
     width: 48,
     height: 48,
-    borderRadius: 14,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -232,7 +223,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '800',
     marginBottom: 6,
   },
   badgesRow: {
@@ -258,7 +249,7 @@ const styles = StyleSheet.create({
     minHeight: 46,
     minWidth: 104,
     paddingHorizontal: 14,
-    borderRadius: 14,
+    borderRadius: 15,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
@@ -280,7 +271,7 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
   },
   todoLabel: {
-    fontWeight: '700',
+    fontWeight: '800',
     fontSize: 13.5,
   },
   manageBar: {

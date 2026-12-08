@@ -1,7 +1,7 @@
-// Reusable GardenItem Card (Blueprint Section 6)
-// Displays plant/decoration illustration, unlock requirement, progress & "Select to Plant" control
+// Reusable GardenItem Card with Spring Tap Animation
 import React from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import AnimatedPressable from './AnimatedPressable';
 import GardenItemVisual from './GardenItemVisual';
 import IconRenderer from './IconRenderer';
 
@@ -15,14 +15,14 @@ export default function GardenItemCard({
   const unlocked = item.unlocked;
 
   return (
-    <Pressable
-      accessibilityRole="button"
+    <AnimatedPressable
       accessibilityLabel={`${item.name}, ${
         unlocked ? 'unlocked, tap to select for planting' : `locked: ${item.unlockText}`
       }`}
       disabled={!unlocked || !onSelect}
+      wiggle={unlocked}
       onPress={() => unlocked && onSelect && onSelect(item.id)}
-      style={({ pressed, hovered }) => [
+      style={[
         styles.card,
         {
           backgroundColor: selected
@@ -30,15 +30,9 @@ export default function GardenItemCard({
             : unlocked
             ? theme.bgElevated
             : theme.bgSubtle,
-          borderColor: selected
-            ? theme.primary
-            : hovered && unlocked
-            ? theme.secondary
-            : theme.border,
+          borderColor: selected ? theme.primary : theme.border,
           borderWidth: selected ? 2 : 1,
-          transform: [{ scale: pressed && unlocked ? 0.98 : 1 }],
         },
-        Platform.OS === 'web' && unlocked && onSelect && { cursor: 'pointer' },
       ]}
     >
       <View style={styles.topRow}>
@@ -59,11 +53,9 @@ export default function GardenItemCard({
         </View>
 
         <View style={{ flex: 1 }}>
-          <View style={styles.titleRow}>
-            <Text style={[styles.name, { color: theme.text }]} numberOfLines={1}>
-              {item.name}
-            </Text>
-          </View>
+          <Text style={[styles.name, { color: theme.text }]} numberOfLines={1}>
+            {item.name}
+          </Text>
           <Text style={[styles.typeBadge, { color: theme.accentBrown }]}>
             {item.type.toUpperCase()}
             {placedCount > 0 ? ` · ${placedCount} IN GARDEN` : ''}
@@ -114,7 +106,7 @@ export default function GardenItemCard({
           </View>
         </View>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -146,11 +138,6 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   name: {
     fontSize: 15.5,
