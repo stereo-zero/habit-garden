@@ -1,16 +1,17 @@
-// Universal Spring-Animated Pressable & Icon Pop Wrapper (works on Android + Web)
-// Delivers tactile squish-on-press, bouncy overshoot release, and optional icon wiggle or spin!
+// Universal Spring-Animated Pressable & Icon Pop Wrapper (Android + Web)
+// Guarantees every tapped icon/button always returns strictly to 0deg upright & scale 1!
 import React, { useRef } from 'react';
 import { Animated, Easing, Platform, Pressable } from 'react-native';
 
 export default function AnimatedPressable({
   onPress,
   disabled = false,
-  scaleDown = 0.91,
-  popScale = 1.07,
+  scaleDown = 0.92,
+  popScale = 1.06,
   wiggle = false,
   spin = false,
   style,
+  containerStyle,
   children,
   accessibilityRole = 'button',
   accessibilityLabel,
@@ -21,70 +22,81 @@ export default function AnimatedPressable({
 
   const handlePressIn = () => {
     if (disabled) return;
+    scaleAnim.stopAnimation();
     Animated.spring(scaleAnim, {
       toValue: scaleDown,
-      speed: 36,
-      bounciness: 6,
+      speed: 40,
+      bounciness: 4,
       useNativeDriver: true,
     }).start();
   };
 
   const handlePressOut = () => {
     if (disabled) return;
+    scaleAnim.stopAnimation();
     Animated.sequence([
       Animated.spring(scaleAnim, {
         toValue: popScale,
-        speed: 34,
-        bounciness: 14,
+        speed: 36,
+        bounciness: 12,
         useNativeDriver: true,
       }),
       Animated.spring(scaleAnim, {
         toValue: 1,
-        speed: 26,
-        bounciness: 10,
+        speed: 28,
+        bounciness: 8,
         useNativeDriver: true,
       }),
-    ]).start();
+    ]).start(({ finished }) => {
+      if (finished) scaleAnim.setValue(1);
+    });
 
     if (spin) {
+      // Full 360-degree turn so the icon ALWAYS lands upright (0deg), never upside-down!
+      rotateAnim.stopAnimation();
       rotateAnim.setValue(0);
       Animated.timing(rotateAnim, {
         toValue: 1,
         duration: 420,
-        easing: Easing.out(Easing.back(1.4)),
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
-      }).start();
+      }).start(() => {
+        rotateAnim.setValue(0);
+      });
     } else if (wiggle) {
+      rotateAnim.stopAnimation();
       rotateAnim.setValue(0);
       Animated.sequence([
         Animated.timing(rotateAnim, {
           toValue: -1,
-          duration: 75,
+          duration: 65,
           useNativeDriver: true,
         }),
         Animated.timing(rotateAnim, {
           toValue: 1,
-          duration: 110,
+          duration: 95,
           useNativeDriver: true,
         }),
-        Animated.spring(rotateAnim, {
+        Animated.timing(rotateAnim, {
           toValue: 0,
-          speed: 28,
-          bounciness: 12,
+          duration: 85,
+          easing: Easing.out(Easing.quad),
           useNativeDriver: true,
         }),
-      ]).start();
+      ]).start(() => {
+        rotateAnim.setValue(0);
+      });
     }
   };
 
   const rotation = spin
     ? rotateAnim.interpolate({
         inputRange: [0, 1],
-        outputRange: ['0deg', '180deg'],
+        outputRange: ['0deg', '360deg'],
       })
     : rotateAnim.interpolate({
         inputRange: [-1, 0, 1],
-        outputRange: ['-11deg', '0deg', '11deg'],
+        outputRange: ['-6deg', '0deg', '6deg'],
       });
 
   return (
@@ -97,6 +109,7 @@ export default function AnimatedPressable({
       onPressOut={handlePressOut}
       onPress={onPress}
       style={[
+        containerStyle,
         Platform.OS === 'web' && { cursor: disabled ? 'not-allowed' : 'pointer' },
       ]}
     >

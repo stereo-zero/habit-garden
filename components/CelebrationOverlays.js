@@ -139,7 +139,7 @@ export function ConfirmModal({
 const styles = StyleSheet.create({
   toastOuter: {
     position: 'absolute',
-    bottom: 84,
+    top: 16,
     left: 16,
     right: 16,
     alignItems: 'center',
