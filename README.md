@@ -2,6 +2,8 @@
 
 > **Grow better habits. Earn rewards. Build your own little garden.**
 
+🌐 **Live Web App (GitHub Pages)**: **https://stereo-zero.github.io/habit-garden/**
+
 Habit Garden is a cross-platform habit tracker built from a single shared **React Native + Expo + Expo Router** codebase targeting both **Android** and **Responsive Web**, featuring an interactive **3D Cozy Floating Garden Island** (Three.js WebGL) and **2.5D Isometric View**.
 
 ---
